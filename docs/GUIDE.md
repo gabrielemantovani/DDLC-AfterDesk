@@ -1,137 +1,115 @@
-# DDLC Desktop guide
+# DDLC AfterDesk guide
 
-How the newer features work, what is sent where, and how to work on the code. For installing and the basic controls, see the [README](../README.md).
-
-- [Choosing models](#choosing-models)
-- [What characters do on their own](#what-characters-do-on-their-own)
+- [Controls](#controls)
+- [Choosing a model](#choosing-a-model)
+- [Characters](#characters)
+- [Things to do](#things-to-do)
+- [When they speak first](#when-they-speak-first)
 - [Memory and history](#memory-and-history)
-- [The poem game](#the-poem-game)
-- [Expressions, poses and outfits](#expressions-poses-and-outfits)
-- [Privacy and security](#privacy-and-security)
+- [Outfits and chess networks](#outfits-and-chess-networks)
+- [Privacy](#privacy)
 - [Troubleshooting](#troubleshooting)
-- [Working on the code](#working-on-the-code)
 
-## Choosing models
+## Controls
 
-With a free OpenRouter model (its name ends in `:free`), a busy model doesn't stop the conversation:
+| Do this | To get this |
+|---|---|
+| Click the character | The next line, or a new conversation |
+| Right-click the head, nose, hand or shoulder | A reaction (Monika and Yuri) |
+| Drag | Move the window |
+| **Input Mode** | Switch between typing and choices |
+| **Auto** | Lines move on by themselves |
+| **•••** | Games, Poem, Study, Group, History, Music, "I'm off to...", Quiet |
+| **Settings** | Everything else |
+| **Reset** | Clear the conversation, after a confirmation |
 
-1. The chosen model is asked first.
-2. If it fails, the next one is asked at once. If it stays silent, the next one is asked as well, and the first to answer is used. How long it gets depends on how quick it was last time: from under a second to about four seconds.
-3. If all of them are busy, the list is gone through again, up to four times.
-4. Models that failed are left out for a while. A tiny test request checks when they are back, except for the Gemini models with very few free requests.
-5. If a reply breaks off halfway, the models are asked for the rest, and the character carries on where she stopped.
+## Choosing a model
 
-Even so, a reply can take 10 to 20 seconds or more when nearly every free model is full.
+Set it under **Settings > API**.
 
-The order is: your model, Intellect 4, the latest GLM, Gemini and Groq (if you added their keys), Gemma 4, and finally OpenRouter's own free router.
-
-A paid model, OpenAI or a custom endpoint is never swapped for another one.
-
-### Backup keys
-
-Under **Settings -> API -> Backup keys** you can add free keys for two more services:
-
-| Service | Get a key | Good to know |
+| API mode | Cost | Notes |
 |---|---|---|
-| Gemini | [aistudio.google.com/apikey](https://aistudio.google.com/apikey) | Three models are used. The one asked first has the most room; the other two allow about 20 free requests a day. |
-| Groq | [console.groq.com/keys](https://console.groq.com/keys) | Very fast, but with small limits, so it gets a shorter history. |
+| OpenRouter (default) | Free with `:free` models | If a free model is busy, others are asked |
+| OpenAI | Paid per use | The model you pick is the only one used |
+| Custom | Free if you run it yourself | Give the full URL, for example `http://localhost:1234/v1/responses` |
 
-To remove a key, open it again, press **Clear** and then **Submit**.
+Free models come and go and are often full, so a reply can take a while. For backups, add a free Gemini or Groq key under **Settings > Character > Extras**. Backups are used only while a `:free` OpenRouter model is selected.
 
-## What characters do on their own
+## Characters
 
-- **Visitors:** every 30 to 60 minutes another club member drops by and the two of them talk. Chatting doesn't put this off, but nobody walks in within 45 seconds of a new turn, so there is time to read the reply.
-- **Starting a conversation:** after 20 to 60 minutes without a message, the character may start talking.
+Switch under **Settings > Character**. Each keeps a separate history. **Preset** changes how they behave:
 
-If you don't answer, the next time takes longer, up to eight times as long. Once you do, it goes back to normal. An attempt that failed because no model could answer doesn't count.
+| Character | Presets besides `postgame` |
+|---|---|
+| Monika | `romantic`, `confident`, `obsessive`, `shy` |
+| Sayori | `depressed`, `happy`, `romantic`, `obsessive` |
+| Natsuki | `romantic`, `hurt`, `playful` |
+| Yuri | `romantic`, `obsessive`, `shy` |
 
-Neither happens while:
+Under **Settings > User** you can set your name, pronouns and language. To bring others into a chat, open **••• > Group**.
 
-- **Quiet** is on
-- something is full screen, such as a game or a film
-- you haven't touched the mouse or keyboard for 10 minutes
-- you are typing a message, or a settings page is open
+## Things to do
 
-If the app is hidden in the tray, the window comes back without taking the keyboard from what you are doing.
+**Games** (**••• > Games**): chess, Pong, hangman, NOU, piano, 20 Questions, Truth or Dare and a shared story. In a group you choose who plays.
 
-Each of these uses a request. That is why **Quiet** starts out on, and turns itself on when you switch, if you use a paid model, OpenAI or a custom endpoint. Turn it off if you want them to speak up anyway.
+**Chess** offers a normal game, the championship (candidates' matches, then a title match) and watching two club members play. **PGN** copies the game and opens the folder with all of them.
+
+**Poem:** pick words, or write it yourself.
+
+**Study:** 25 or 50 minutes during which the character stays quiet.
+
+**Scenes** (**••• > Group > Scenes**): club meeting, poem sharing, movie night, and an argument if Yuri and Natsuki are both there.
+
+**Music:** the soundtrack from your copy of the game, with play, skip, shuffle and volume.
+
+## When they speak first
+
+A character may start a conversation after 20 to 60 quiet minutes, and another member may visit every 30 to 60 minutes. The wait grows, up to eight times, while you don't answer. Nothing happens during full-screen apps or while you are away from the computer.
+
+Each of these uses a request. If your model costs money, turn on **••• > Quiet**.
 
 ## Memory and history
 
-- **History** is the conversation itself, kept for each character. **Reset** clears it, after asking whether you are sure.
-- **Memory** is a list of up to 200 short facts about you that a character chose to keep. It outlasts a reset. Clear it for every character with **Settings -> User -> Forget memories**.
+- **History** is the conversation, kept per character. **Reset** clears it.
+- **Memory** is a short list of facts about you that a character chose to keep. Reset does not clear it. Use **Settings > User > Forget memories**.
 
-With free models, up to about 200,000 characters of history are sent, and about 24,000 otherwise, to limit the cost and to fit local models. `message_history_size` in `config.json` limits it further (0 sends none).
+## Outfits and chess networks
 
-If one of these files, or `config.json`, can't be read, it is kept as a copy ending in `.bak` and the app starts with a new one. If a history or memory file can't even be moved, for example because another program has it open, the app leaves it alone and saves nothing to it until the next start.
+Releases do not include fan art or third-party networks. DDLC AfterDesk works without them.
 
-## The poem game
+**Outfits:** put an outfit's sprites in a folder with its name under `assets\images\<character>\`. Ask the artist what their terms are before you share their work. [Credits](CREDITS.md) lists the names DDLC AfterDesk knows.
 
-Press **Poem**, pick eight words one at a time, and the character writes a poem with them. "Never mind" goes back to the conversation.
+**Chess:** to make the opponent play more like a person, put `maia-1100.pb`, `maia-1300.pb`, `maia-1500.pb` and `maia-1900.pb` from [Maia Chess](https://github.com/CSSLab/maia-chess) (GPL-3.0) in `assets\chess`. Without them the built-in engine is used.
 
-## Expressions, poses and outfits
+## Privacy
 
-For every line, the model picks an expression and a pose from the character's own list, and the app builds the picture from the game's sprites. Some poses are special:
+**Sent to the AI service:** your message, the character's instructions, your name and pronouns, recent history and remembered facts. With backup keys, Gemini or Groq receive the same when asked. A local model receives it on your own computer.
 
-| Character | Pose | Good to know |
-|---|---|---|
-| Monika | Leaning forward | Two faces, painted into the picture; the closest one is used. |
-| Yuri | Turned aside, playing with her hair | Five faces of its own. |
-| Natsuki | Arms crossed | Both outfits. Her nine turned-away faces, including crying, go with the other poses. |
-| Sayori | Tapping her fingertips together | Four faces, painted into the picture. Uniform only: in casual clothes she raises her hands instead. |
+**Private mode** (**Settings > Character > Extras**, on by default) removes email addresses, keys and card, account and phone numbers. It asks OpenRouter to use providers that do not collect data, and tells OpenAI not to store the request. One exception: the default free model, `prime-intellect/intellect-4:free`, is allowed although its provider may train on free messages. Choose another model if that matters to you.
 
-The game's glitched, bloody and horror sprites are left out on purpose.
-
-## Privacy and security
-
-**What leaves your computer.** Each message is sent to the AI service together with the character's instructions, your name and pronouns as set in the app, the recent history and what the character remembers about you. With backup keys, the same goes to Gemini or Groq when they are asked. Don't tell a character anything you wouldn't give those services. Free services may use what you send to improve their products: check their terms.
-
-**API keys** are kept in the Windows Credential Manager, not in a file, and each key is only sent to its own service. If the Credential Manager can't be used, the main key stays in `config.json`. The uninstaller removes all of them.
+**Songs** (on by default) lets the character know what your music player is playing. **Discord Rich Presence** (on by default) shows on your profile that the app is running.
 
 **On your computer**, in `%APPDATA%\DDLCDesktop`:
 
-| File | What is in it |
+| File | Contents |
 |---|---|
-| `config.json` | Your settings |
-| `data\chat_sessions.json` | Your conversations, not encrypted |
-| `data\memories.json` | What characters remember about you, not encrypted |
+| `config.json` | Settings |
+| `data\chat_sessions.json` | Conversations, not encrypted |
+| `data\memories.json` | Remembered facts, not encrypted |
+| `data\keepsakes.json` | When you first met, chess results, where you said you went |
 | `log.txt` | Errors and technical details |
 
-**Before you share `log.txt`:** API keys and account ids are hidden, but replies that couldn't be read are logged in full, so look through it first. Never share a key. If one gets out, delete it on the service's website and make a new one.
+API keys are kept in the Windows Credential Manager. Read `log.txt` before you share it: unreadable replies are logged in full.
 
 ## Troubleshooting
 
-- **The character says they lost their train of thought:** no model could answer. What you typed is still there: click on and send it again in a minute.
-- **It happens all day:** the day's free requests may be used up. **Settings -> API** shows how many OpenRouter requests are left. A backup key helps.
-- **They never speak up on their own, and nobody visits:** check that **Quiet** is off, and that nothing is full screen.
-- **Your conversations or settings are gone:** look for a file ending in `.bak` next to the original (see [Memory and history](#memory-and-history)). Quit the app before you put it back.
-- **An error came up and your message is gone:** after the error it is back in the text field.
-- **Some buttons are missing:** scroll with the mouse wheel over the window, or use the arrows at either end of the row.
-- **Starting the app does nothing:** it is already running, and the running copy comes to the front.
-
-## Working on the code
-
-The app is in `DDLCDesktop`, written in Rust. You need the game's assets, which the installer extracts from your own copy of DDLC; they are not in this repository.
-
-```powershell
-cd DDLCDesktop
-cargo test
-$env:DDLC_DESKTOP_ROOT = "C:\path\to\an\installed\DDLCDesktop"
-$env:DDLC_DESKTOP_DATA = "$env:TEMP\ddlc-dev"
-cargo run
-```
-
-`DDLC_DESKTOP_DATA` keeps your real chats and settings out of it. API keys still come from the Credential Manager. Quit the installed app first, as only one copy runs at a time.
-
-| Where | What |
+| Problem | Try this |
 |---|---|
-| `src/ai/request.rs` | What is sent, and which models are asked in which order |
-| `src/ai/client.rs` | Asking them: racing, resting, streaming, finishing broken-off replies |
-| `src/ai/response.rs` | Turning replies into lines |
-| `src/controller/` | The conversation, menus and settings |
-| `src/history/` | Conversations and memories on disk |
-| `src/character/` | Prompts, expressions and poses |
-| `src/story.rs` | Built-in lines, including the ones for when nobody answers |
-| `src/ui/`, `src/render/`, `src/platform/` | Layout, drawing and the window |
+| The character says they lost their train of thought | No model could answer. Your text is still there, so send it again in a minute |
+| This happens all day | The free daily limit may be used up. Add a backup key |
+| "User not found" | The OpenRouter key is wrong. Enter it again |
+| Nobody speaks first | Check that **Quiet** is off and nothing is full screen |
+| Settings or chats are gone | Quit, then look for a `.bak` file next to the original |
+| Starting the app does nothing | It is already running; check the tray |
 
-To add an expression or pose, add it to the character's table in `src/character/profile.rs`: the prompt and the reply format follow from it. A pose drawn as one picture instead of two halves also needs a case in `src/ui/sprites.rs`. With the game's images in `assets/images` next to the app's folder, a test checks that every combination has its files.
+Report bugs in [Issues](https://github.com/gabrielemantovani/DDLCDesktop/issues).

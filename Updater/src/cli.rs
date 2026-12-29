@@ -11,7 +11,7 @@ use crate::github::DEFAULT_REPO;
 #[command(
     name = "Updater",
     version,
-    about = "Installs and updates DDLCDesktop from its GitHub releases.",
+    about = "Installs and updates DDLC AfterDesk from its GitHub releases.",
     after_help = "With no command, shows the installed and latest versions."
 )]
 pub struct Cli {

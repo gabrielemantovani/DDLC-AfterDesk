@@ -12,7 +12,7 @@ namespace Installer
         private readonly InstallerContext ctx;
 
         public string Title => "Installing";
-        public string Description => "DDLCDesktop is installing...";
+        public string Description => "DDLC AfterDesk is installing...";
         public ButtonLayout ButtonLayout => ButtonLayout.BackNext;
 
         public bool CanButtonRight() => false;
@@ -256,20 +256,25 @@ namespace Installer
                     dynamic shortcut = shell.CreateShortcut(shortcutPath);
                     shortcut.TargetPath = executablePath;
                     shortcut.WorkingDirectory = ctx.installPath;
-                    shortcut.Description = "DDLC Desktop";
+                    shortcut.Description = "DDLC AfterDesk";
                     shortcut.IconLocation = executablePath;
                     shortcut.Save();
                     Marshal.FinalReleaseComObject(shortcut);
                 }
 
+                // Shortcuts from before the rename.
+                File.Delete(Path.Combine(desktopPath, "DDLC Desktop.lnk"));
+                if (Directory.Exists(startMenuPath))
+                    File.Delete(Path.Combine(startMenuPath, "DDLC Desktop.lnk"));
+
                 if (ctx.createDesktopShortcut)
                 {
-                    CreateShortcut(Path.Combine(desktopPath, "DDLC Desktop.lnk"));
+                    CreateShortcut(Path.Combine(desktopPath, "DDLC AfterDesk.lnk"));
                 }
                 if (ctx.createStartMenuShortcut)
                 {
                     Directory.CreateDirectory(startMenuPath);
-                    CreateShortcut(Path.Combine(startMenuPath, "DDLC Desktop.lnk"));
+                    CreateShortcut(Path.Combine(startMenuPath, "DDLC AfterDesk.lnk"));
                 }
 
                 Marshal.FinalReleaseComObject(shell);

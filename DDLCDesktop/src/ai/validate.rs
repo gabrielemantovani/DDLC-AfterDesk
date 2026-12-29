@@ -4,7 +4,7 @@
 //!   `/key`, OpenAI's `/models`, or `/models` next to a custom endpoint).
 //! * A model is checked by sending it a real first message, exactly as the app would, and
 //!   making sure the reply can be understood. That is the only way to know it works with
-//!   DDLC Desktop: a model can exist and still not answer in the format the app needs.
+//!   DDLC AfterDesk: a model can exist and still not answer in the format the app needs.
 //!
 //! Each check runs on the [`AiClient`]'s runtime, like a normal request.
 
@@ -149,7 +149,7 @@ fn model_outcome(result: Result<Reply, AiError>) -> CheckOutcome {
     match result {
         Ok(_) => CheckOutcome::Valid,
         Err(AiError::Unparseable) => CheckOutcome::Invalid(
-            "This model doesn't answer in a way DDLC Desktop can understand. \
+            "This model doesn't answer in a way DDLC AfterDesk can understand. \
              Try a different model."
                 .into(),
         ),

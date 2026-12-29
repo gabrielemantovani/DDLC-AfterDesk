@@ -22,7 +22,7 @@ impl Controller {
 
     /// Whether music is playing (the shell keeps waking up to move on between tracks).
     pub fn is_music_playing(&self) -> bool {
-        self.services.music.is_playing()
+        self.services.music.is_playing() || self.services.music.is_performing()
     }
 
     /// Moves on to the next track when one ends.
@@ -116,7 +116,7 @@ impl Controller {
                 status.number,
                 status.count
             ),
-            None => "No music found. Reinstalling DDLC Desktop should bring it back.".to_string(),
+            None => "No music found. Reinstalling DDLC AfterDesk should bring it back.".to_string(),
         };
         format!("{playing}\nVolume: {}%", cfg.music_volume)
     }

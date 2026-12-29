@@ -13,28 +13,36 @@
 //! * `choice.rs` – in-game style choice menus
 //! * `setup.rs` – first-run setup and update flow
 //! * `api_check.rs` – checking an API key or model before it is saved
+//! * `play.rs` – games, poems, scenes and studying
+//! * `past.rs` – the History page
+//! * `moments.rs` – remarks on the day, and easter eggs
 //! * `scene.rs` – presentation state (typewriter, sprites, window geometry)
 
 mod actions;
 mod api_check;
+mod habits;
+pub mod life;
+pub mod touch;
 pub mod choice;
 pub mod input;
 pub mod menu;
+mod moments;
 mod music;
-mod poem;
+mod past;
+pub mod play;
 pub mod scene;
 mod setup;
 
 pub use menu::{ButtonAction, Menu, SettingsPage};
 pub use scene::{Look, Stage, Typewriter};
 
-use crate::ai::response::Style;
 use crate::platform::Area;
 use crate::ai::{AiClient, AiError, Interaction, Pending, PendingReply, Reply};
-use crate::character::Character;
+use crate::character::{Character, changes, outfits};
 use crate::config::{ApiProvider, Config, ConfigStore, InputMode};
-use crate::history::{MemoryStore, ChatEntry, HistoryRepository};
+use crate::history::{Keepsakes, MemoryStore, ChatEntry, HistoryRepository};
 use crate::services::music::MusicPlayer;
+use crate::services::now_playing::{NowPlaying, Song};
 use crate::services::updater::{UpdateCheck, Updater};
 use crate::services::{
     self,
@@ -61,12 +69,18 @@ pub enum Phase {
 }
 
 /// Requests from the controller to the application shell.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShellCommand {
     Quit,
     HideWindow,
     /// Without taking the keyboard from whatever the user is doing.
     ShowWindow,
+    /// Sounds a note on the piano (a MIDI number).
+    Note(u8),
+    /// Keeps a chess game as a file.
+    SaveGame(crate::games::Record),
+    /// Opens the folder those are in.
+    ShowGames,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -78,8 +92,7 @@ pub enum PopupKind {
     ConfirmPreset(String),
     ConfirmForget,
     ConfirmReset,
-    /// Offered after a scripted line: open the Discord server, then carry on.
-    JoinDiscord,
+    ConfirmResign,
     /// "Skip setup" was pressed: confirm it.
     SkipSetup,
     /// An API key or model didn't pass its check.
@@ -98,8 +111,10 @@ pub struct Services {
     pub config_store: ConfigStore,
     pub history: Box<dyn HistoryRepository>,
     pub memory: MemoryStore,
+    pub keepsakes: Keepsakes,
     pub ai: AiClient,
     pub presence: PresenceService,
+    pub now_playing: NowPlaying,
     pub updater: Updater,
     pub music: MusicPlayer,
     pub waker: Waker,
@@ -141,8 +156,13 @@ pub struct Controller {
     interrupted_turn: Option<(Interaction, Vec<Line>)>,
     /// Her last line was still on screen when that turn began.
     interrupted_line: bool,
-    /// The club member visiting her at the moment.
-    visitor: Option<Look>,
+    /// The other club members on screen: the group, or a visitor.
+    guests: Vec<Look>,
+    /// How far from the middle everybody on screen is, and whether they are still walking.
+    spots: Vec<(Character, f32)>,
+    taking_seats: bool,
+    /// How fast those who walk softly are, in window sizes a second.
+    pace: Vec<(Character, f32)>,
     /// When she next starts talking on her own, and how often in a row she did so without
     /// an answer.
     reach_out_at: std::time::Instant,
@@ -151,12 +171,28 @@ pub struct Controller {
     visit_at: std::time::Instant,
     /// A message that didn't get through, for the text field to start with.
     draft: String,
-    /// Words picked so far while the poem game is on.
-    poem: Option<Vec<String>>,
-    /// When a conversation turn last started, or the window came back.
+    /// The last song she was told about, and when she may next bring one up herself.
+    known_song: Option<Song>,
+    song_at: std::time::Instant,
+    /// The board game on screen, or a game played by talking.
+    game: Option<play::ActiveGame>,
+    talk_game: Option<play::TalkGame>,
+    study: Option<play::Study>,
+    /// The user's own poem, until she has read it.
+    poem_draft: String,
+    /// What the History page shows.
+    log: Option<past::Log>,
+    /// Who hears the current turn, the main character first: all of them remember it.
+    present: Vec<Character>,
+    life: life::Life,
+    /// Where the mouse is, in normalised window coordinates.
+    pointer: Option<(f32, f32)>,
+    /// When the last conversation turn began.
     last_activity: std::time::Instant,
     /// Whether the window is on screen (not hidden to the tray).
     window_visible: bool,
+    /// The less used buttons are folded out.
+    more_open: bool,
     auto_mode: bool,
     auto_timer: f32,
     input_mode_switchable: bool,
@@ -180,7 +216,8 @@ const START_AFTER_LINES: usize = 2;
 
 /// She doesn't speak up on her own this soon after anything was said.
 const PAUSE_BEFORE_REACHING_OUT: std::time::Duration = std::time::Duration::from_secs(180);
-/// Nobody walks in this soon after a turn began: there must be time to read the reply.
+/// Nobody walks in this soon after a turn began: there must be time to
+/// read the reply.
 const PAUSE_BEFORE_VISIT: std::time::Duration = std::time::Duration::from_secs(45);
 
 /// How long until she speaks up on her own: 20 to 60 minutes, doubled each time she got no
@@ -195,6 +232,14 @@ fn visit_delay(unanswered: u32) -> std::time::Duration {
     let minutes = (30 + crate::util::random_below(31)) << unanswered.min(3);
     std::time::Duration::from_secs(minutes * 60)
 }
+
+/// How long until she may bring up another song: 15 minutes, doubled like [`reach_out_delay`].
+fn song_delay(unanswered: u32) -> std::time::Duration {
+    std::time::Duration::from_secs((15 * 60) << unanswered.min(3))
+}
+
+/// How often a day the group starts talking by itself.
+const GROUP_TALKS_A_DAY: usize = 3;
 
 /// Seconds between lines in auto mode, by speed setting (1-5).
 fn auto_delay(speed: i32) -> f32 {
@@ -237,14 +282,27 @@ impl Controller {
             waiting_for_line: false,
             interrupted_turn: None,
             interrupted_line: false,
-            visitor: None,
+            guests: Vec::new(),
+            spots: Vec::new(),
+            taking_seats: false,
+            pace: Vec::new(),
             reach_out_at: std::time::Instant::now() + reach_out_delay(0),
             unanswered: 0,
             visit_at: std::time::Instant::now() + visit_delay(0),
             draft: String::new(),
-            poem: None,
+            known_song: None,
+            song_at: std::time::Instant::now() + PAUSE_BEFORE_VISIT,
+            game: None,
+            talk_game: None,
+            study: None,
+            poem_draft: String::new(),
+            log: None,
+            present: Vec::new(),
+            life: life::Life::default(),
+            pointer: None,
             last_activity: std::time::Instant::now(),
             window_visible: true,
+            more_open: false,
             auto_mode: false,
             auto_timer: 0.0,
             input_mode_switchable: false,
@@ -257,7 +315,14 @@ impl Controller {
             needs_awake: true,
             commands: Vec::new(),
         };
+        controller.look = controller.dressed(controller.config.character);
         controller.set_character(controller.config.character, false);
+        // Someone new to Monika has nothing to compare her with.
+        if controller.services.keepsakes.changes_seen().is_none()
+            && controller.services.history.entries(Character::Monika).is_empty()
+        {
+            controller.services.keepsakes.see_changes(changes::count());
+        }
         controller.start_music();
         controller
     }
@@ -266,15 +331,28 @@ impl Controller {
     // Read-only state for the shell
     // ----------------------------------------------------------------------------------
 
-    pub fn look(&self) -> &Look {
-        &self.look
+    /// The other club members on screen.
+    #[cfg(test)]
+    pub fn guests(&self) -> &[Look] {
+        &self.guests
     }
 
-    /// The visiting club member, and whether it is them talking.
-    pub fn visitor(&self) -> Option<(&Look, bool)> {
-        let line = self.script.get(self.line_index);
-        let speaks = line.is_some_and(|line| line.speaker.is_some());
-        self.visitor.as_ref().map(|look| (look, speaks))
+    /// Whether `character` is the one talking. Between replies nobody stands back.
+    pub fn has_the_word(&self, character: Character) -> bool {
+        if let Some(who) = self.game.as_ref().and_then(|game| game.who()) {
+            return who == character;
+        }
+        if let Some(who) = self.aside_by() {
+            return who == character;
+        }
+        let line = self.script.get(self.line_index).filter(|_| self.phase == Phase::Talking);
+        line.is_none_or(|line| line.speaker.unwrap_or(self.config.character) == character)
+    }
+
+    /// Everyone who isn't in the group leaves.
+    fn dismiss_visitors(&mut self) {
+        let group = &self.config.group;
+        self.guests.retain(|look| group.contains(&look.character));
     }
 
     pub fn dialogue(&self) -> &Typewriter {
@@ -291,8 +369,7 @@ impl Controller {
 
     /// The shell reports where the user dragged the window to.
     pub fn window_moved(&mut self, x: i32, y: i32) {
-        self.stage.x = x;
-        self.stage.y = y;
+        self.stage.moved(x, y);
     }
 
     /// The shell reports the usable area of the monitor the window is on.
@@ -309,8 +386,12 @@ impl Controller {
         // A popup holds everything else up, and settings hold up the conversation.
         let paused = matches!(self.menu, Menu::Settings(_));
         self.needs_awake
+            || self.taking_seats
+            || self.stage.is_sliding()
             || self.popup.is_none()
                 && (self.dialogue.is_typing()
+                    || self.is_saying_aside()
+                    || self.window_visible && self.board().is_some_and(|b| b.is_moving())
                     || !paused && self.phase == Phase::Thinking
                     || !paused && self.auto_mode && self.phase == Phase::Talking)
     }
@@ -321,10 +402,14 @@ impl Controller {
 
     /// The user clicked the character (not a button).
     pub fn click(&mut self) {
-        if self.popup.is_some() || matches!(self.menu, Menu::Settings(_)) || self.is_checking_api()
+        if self.popup.is_some()
+            || matches!(self.menu, Menu::Settings(_))
+            || self.is_checking_api()
+            || self.is_occupied()
         {
             return;
         }
+        self.end_aside();
         match self.phase {
             Phase::Idle => self.begin_think(Interaction::Click),
             Phase::Talking if self.dialogue.is_typing() => {
@@ -358,12 +443,6 @@ impl Controller {
                     self.start_update_check(self.update_check_manual);
                 }
             }
-            PopupKind::JoinDiscord => {
-                if yes {
-                    self.open_link(services::DISCORD_INVITE);
-                }
-                self.advance();
-            }
             PopupKind::SkipSetup => {
                 if yes {
                     self.skip_setup();
@@ -373,12 +452,18 @@ impl Controller {
             PopupKind::ConfirmForget => {
                 if yes {
                     self.services.memory.clear();
+                    self.services.keepsakes.clear();
                     self.open_settings(SettingsPage::User);
                 }
             }
             PopupKind::ConfirmReset => {
                 if yes {
                     self.reset_fully();
+                }
+            }
+            PopupKind::ConfirmResign => {
+                if yes {
+                    self.resign();
                 }
             }
             PopupKind::ConfirmPreset(preset) => {
@@ -392,14 +477,21 @@ impl Controller {
     }
 
     pub fn tick(&mut self, dt: f32) {
+        self.tick_conversation(dt);
+        self.tick_life(dt, std::time::Instant::now());
+    }
+
+    fn tick_conversation(&mut self, dt: f32) {
         if self.needs_awake {
             self.needs_awake = false;
             self.awake();
         }
+        self.tick_seating(dt);
         self.poll_update_check();
         self.poll_api_check();
         self.poll_free_quota();
         self.tick_music();
+        self.tick_recital();
 
         if self.popup.is_some() {
             return;
@@ -413,8 +505,13 @@ impl Controller {
             }
         }
 
+        if self.window_visible {
+            self.tick_game(dt);
+        }
+        self.tick_study();
         self.poll_reply();
         self.maybe_reach_out();
+        self.maybe_habit();
         match self.phase {
             Phase::Talking if self.auto_mode && !self.dialogue.is_typing() => {
                 self.auto_timer += dt;
@@ -466,7 +563,12 @@ impl Controller {
         // Streamed lines collect here until there are enough to start talking.
         let interrupted = std::mem::take(&mut self.script);
         let visitor = interaction.visitor();
-        self.visitor = None;
+        self.dismiss_visitors();
+        for member in &self.config.group {
+            if !self.guests.iter().any(|look| look.character == *member) {
+                self.guests.push(self.dressed(*member));
+            }
+        }
         if !interaction.unprompted() && self.unanswered > 0 {
             self.unanswered = 0;
             // The user is back: no need to wait out the longer pause.
@@ -477,32 +579,134 @@ impl Controller {
         self.waiting_for_line = false;
 
         let character = self.config.character;
-        let action = interaction.describe(self.config.display_user_name(), character);
+        let user = self.config.display_user_name();
+        let mut action = interaction.describe(user, character);
+        if let Some(song) = self.new_song() {
+            action.push_str(&format!(" (Playing on {user}'s computer: {song}.)"));
+            self.known_song = Some(song);
+        }
         let current = ChatEntry::user_action(action);
+        let note = self.note_for(&interaction);
 
         self.last_activity = std::time::Instant::now();
         let history = self.services.history.entries(character);
         let routes = crate::ai::routes(
             &self.config,
             visitor,
+            &note,
             self.services.memory.facts(character),
             history,
             &current,
         );
-        self.services.history.append(character, current);
+        self.present = std::iter::once(character)
+            .chain(visitor)
+            .chain(self.config.group.iter().copied().filter(|_| visitor.is_none()))
+            .collect();
+        self.record(current);
 
         // Replacing the handle cancels any request still in flight.
-        self.pending_reply = Some(self.services.ai.send(
-            routes,
+        self.pending_reply = Some(self.services.ai.send(routes, character));
+    }
+
+    /// What only this one reply needs to know: the rules of a game, how long it should be,
+    /// and now and then a small idea.
+    fn note_for(&mut self, interaction: &Interaction) -> String {
+        let character = self.config.character;
+        let mut note = self.talk_rules(interaction);
+        if !note.is_empty() {
+            note.push(' ');
+        }
+        let now = chrono::Local::now().naive_local();
+        let entries = self.services.history.entries(character);
+        let first_day = moments::first_day(entries).unwrap_or(now.date());
+        let met = self.services.keepsakes.met(character, first_day);
+        let history = self.services.history.as_ref();
+        let talking = matches!(
+            interaction,
+            Interaction::Click | Interaction::ChoiceMade { .. } | Interaction::CustomMessage(_)
+        );
+        let day = moments::first_of_day(history.entries(character), now)
+            .filter(|_| talking || *interaction == Interaction::WindowOpen);
+        let entries = history.entries(character);
+        let draw = crate::util::random_below;
+        let wink = || moments::wink(history, character, now.date(), draw);
+        let mut hints = Vec::new();
+        if let Some(away) = self.services.keepsakes.away() {
+            hints.push(moments::back(away, now));
+        }
+        if self.talk_game.is_none() {
+            if let Some(day) = day {
+                let facts = self.services.memory.facts(character);
+                let last = moments::last_day(entries);
+                hints.push(moments::anniversary(met, last, facts, now.date()).unwrap_or(day));
+            } else if talking {
+                hints.extend(wink().or_else(|| moments::notice(entries, character, now, draw)));
+            } else if *interaction == Interaction::ReachOut && draw(2) == 0 {
+                hints.extend(moments::old_remark(entries, now, draw));
+            }
+        }
+        if self.tells_news(interaction) {
+            hints.extend(changes::news(self.services.keepsakes.changes_seen().unwrap_or(changes::OLD)));
+        }
+        let worn = moments::worn_out(entries);
+        if !worn.is_empty() {
+            hints.push(format!(
+                "{} has worn these phrases out lately. None of them, nor a variation of one, is in \
+                 this reply: \"{}\".",
+                character.name(),
+                worn.join("\", \"")
+            ));
+        }
+        hints.push(moments::wardrobe(entries, character, now));
+        hints.extend(self.what_happened());
+        for hint in hints {
+            note.push_str(&hint);
+            note.push(' ');
+        }
+        let range = moments::length(
             character,
-        ));
+            interaction,
+            self.config.group.len(),
+            self.talk_game.is_some(),
+        );
+        note.push_str(&crate::character::prompts::length_note(character, range));
+        note
+    }
+
+    /// Whether Monika tells of changes to the program with this turn, if there are any.
+    fn tells_news(&self, interaction: &Interaction) -> bool {
+        self.config.character == Character::Monika
+            && self.talk_game.is_none()
+            && matches!(interaction, Interaction::WindowOpen | Interaction::Click)
+    }
+
+    /// Writes `entry` into the history of everybody who is there.
+    fn record(&mut self, entry: ChatEntry) {
+        for (i, listener) in self.present.iter().enumerate() {
+            let entry = if i == 0 {
+                entry.clone()
+            } else {
+                entry.as_heard_by(*listener, self.present[0])
+            };
+            self.services.history.append(*listener, entry);
+        }
+    }
+
+    /// Takes a turn that didn't get through back out of everybody's history.
+    fn unrecord(&mut self) {
+        for listener in std::mem::take(&mut self.present) {
+            self.services.history.remove_last(listener);
+        }
+        if let Some(game) = &mut self.talk_game {
+            game.unhear();
+        }
     }
 
     /// Whether the character could start talking right now without cutting anything off.
     fn can_start_turn(&self) -> bool {
         self.popup.is_none()
             && self.menu == Menu::Main
-            && self.poem.is_none()
+            && !self.is_occupied()
             && !self.is_checking_api()
             && match self.phase {
                 Phase::Idle | Phase::AwaitingChoice => true,
@@ -523,27 +727,53 @@ impl Controller {
     /// Whether she may do something on her own, so the app must wake now and then even with
     /// nothing on screen moving.
     pub fn may_speak_up(&self) -> bool {
-        !self.config.quiet_mode
+        !self.config.quiet_mode && self.services.keepsakes.away().is_none()
     }
 
-    /// Has a visitor now and then, or starts talking after a while without the user saying
+    /// The song that is playing, if she doesn't know of it yet.
+    fn new_song(&self) -> Option<Song> {
+        let song = self.services.now_playing.song().filter(|_| self.config.follow_music);
+        song.filter(|song| self.known_song.as_ref() != Some(song))
+    }
+
+    /// Has a visitor now and then, brings up a new song, or starts talking after a while without the user saying
     /// anything.
     fn maybe_reach_out(&mut self) {
         let now = std::time::Instant::now();
         let quiet_for = self.last_activity.elapsed();
-        let visit = now >= self.visit_at && quiet_for >= PAUSE_BEFORE_VISIT;
+        let visit = now >= self.visit_at
+            && quiet_for >= PAUSE_BEFORE_VISIT
+            && self.config.group.is_empty();
         let reach_out = now >= self.reach_out_at && quiet_for >= PAUSE_BEFORE_REACHING_OUT;
-        if !(visit || reach_out)
+        let song = now >= self.song_at
+            && quiet_for >= PAUSE_BEFORE_VISIT
+            && self.new_song().is_some();
+        if !(visit || song || reach_out)
             || !self.may_speak_up()
+            || self.talk_game.is_some()
             || !self.can_start_turn()
             || !user_is_free()
         {
             return;
         }
+        let together = reach_out && !song && !self.config.group.is_empty();
+        if together {
+            let today = chrono::Local::now().date_naive();
+            let history = self.services.history.entries(self.config.character);
+            if moments::times_today(history, today, crate::ai::AMONG_THEMSELVES) >= GROUP_TALKS_A_DAY {
+                self.reach_out_at = now + reach_out_delay(self.unanswered);
+                return;
+            }
+        }
         self.unanswered += 1;
         let interaction = if visit {
             self.visit_at = now + visit_delay(self.unanswered);
             self.random_visit()
+        } else if song {
+            self.song_at = now + song_delay(self.unanswered);
+            Interaction::Song
+        } else if together {
+            Interaction::GroupTalk(self.config.group.clone())
         } else {
             Interaction::ReachOut
         };
@@ -567,7 +797,7 @@ impl Controller {
 
     pub fn set_window_visible(&mut self, visible: bool) {
         self.window_visible = visible;
-        // Coming back is a fresh start, not a reason to speak at once.
+        // Coming back is a fresh start, not a reason to speak up at once.
         self.last_activity = std::time::Instant::now();
         // Closed before she could say what she wanted to: then she doesn't come back with it.
         if !visible
@@ -576,6 +806,11 @@ impl Controller {
         {
             self.pending_reply = None;
             self.turn_failed(turn, script);
+        }
+        let now = chrono::Local::now().naive_local();
+        let back = self.services.keepsakes.away().is_some_and(|away| moments::has_left(away, now));
+        if visible && back && !self.needs_awake && self.can_start_turn() {
+            self.begin_think(Interaction::WindowOpen);
         }
     }
 
@@ -624,9 +859,6 @@ impl Controller {
                     self.script.extend_from_slice(&reply.lines[self.script.len()..]);
                 }
                 self.keep(reply.history_entry, &reply.remember, &reply.forget);
-                if self.config.character.has_casual_outfit() {
-                    self.look.style = reply.style;
-                }
                 self.actions = reply.actions;
             }
             Err(e) => {
@@ -666,7 +898,7 @@ impl Controller {
                         self.turn_failed(turn, script);
                         return;
                     }
-                    self.services.history.remove_last(self.config.character);
+                    self.unrecord();
                     if let Interaction::CustomMessage(text) = turn {
                         self.draft = text;
                     }
@@ -679,23 +911,18 @@ impl Controller {
         if reply.lines.is_empty()
             && let Some((_, script)) = self.interrupted_turn.take_if(|(turn, _)| turn.unprompted())
         {
-            // Nothing came to her after all.
-            self.services.history.remove_last(self.config.character);
+            // She saw nothing worth a comment.
+            self.unrecord();
             self.script = script;
             self.resume_last_line();
             return;
         }
         self.keep(reply.history_entry, &reply.remember, &reply.forget);
-        self.look.style = if self.config.character.has_casual_outfit() {
-            reply.style
-        } else {
-            Style::Normal
-        };
         self.actions = reply.actions;
 
         if reply.lines.is_empty() {
-            self.phase = Phase::Idle;
-            self.refresh_display();
+            self.dialogue.clear();
+            self.end_turn();
         } else {
             self.come_back();
             self.play_script(reply.lines);
@@ -705,13 +932,16 @@ impl Controller {
     /// Nobody could answer for now: take the turn back and carry on as before. The character
     /// covers for it, unless nobody asked: then it is just tried again later.
     fn turn_failed(&mut self, turn: Interaction, interrupted: Vec<Line>) {
-        self.services.history.remove_last(self.config.character);
+        self.unrecord();
+        self.known_song = None; // It went with the turn.
         if turn.unprompted() {
             // She never said anything, so she wasn't ignored either.
             self.unanswered = self.unanswered.saturating_sub(1);
             let now = std::time::Instant::now();
             self.reach_out_at = now + reach_out_delay(self.unanswered);
             self.visit_at = self.visit_at.min(now + visit_delay(self.unanswered));
+        }
+        if turn.unprompted() {
             self.script = interrupted;
             self.resume_last_line();
             return;
@@ -735,14 +965,67 @@ impl Controller {
             return;
         }
         self.end_turn();
-        self.input_mode_switchable = self.phase != Phase::Idle;
+    }
+
+    /// `character` as she is dressed today. Only the main character shows up in yesterday's
+    /// clothes, until she has chosen.
+    fn dressed(&self, character: Character) -> Look {
+        let now = chrono::Local::now().naive_local();
+        let own = moments::outfit(self.services.history.entries(character), character, now);
+        let main = character == self.config.character;
+        let outfit = match own.filter(|(_, today)| *today || main) {
+            Some((outfit, _)) => outfit,
+            None if main => outfits::NORMAL,
+            None => character.usual_outfit(now),
+        };
+        Look { outfit, ..Look::new(character) }
+    }
+
+    /// She changes once a day, or when the user talks her into it. Models that slip the rest
+    /// of the time don't get their way.
+    fn wear_what_she_chose(&mut self, entry: &mut ChatEntry) {
+        let ChatEntry::CharacterResponse { style, .. } = entry else {
+            return;
+        };
+        let character = self.config.character;
+        let now = chrono::Local::now().naive_local();
+        let own = moments::outfit(self.services.history.entries(character), character, now);
+        let chosen = own.is_some_and(|(_, today)| today);
+        let asked = self.interrupted_turn.as_ref().is_some_and(|(turn, _)| {
+            matches!(turn, Interaction::CustomMessage(_) | Interaction::ChoiceMade { .. })
+        });
+        match character.outfit(style) {
+            Some(outfit) if !chosen || asked => self.look.outfit = outfit,
+            None if !chosen => return, // She still has to choose.
+            _ => {}
+        }
+        *style = self.look.outfit.into();
     }
 
     /// Stores a reply and what the character learnt from the exchange.
-    fn keep(&mut self, entry: ChatEntry, remember: &[String], forget: &[usize]) {
-        let character = self.config.character;
-        self.services.history.append(character, entry);
-        self.services.memory.update(character, remember, forget);
+    fn keep(&mut self, mut entry: ChatEntry, remember: &[String], forget: &[usize]) {
+        self.wear_what_she_chose(&mut entry);
+        self.record(entry);
+        self.has_heard();
+        for (i, listener) in std::mem::take(&mut self.present).into_iter().enumerate() {
+            // The numbers to forget are from the main character's list.
+            let forget = if i == 0 { forget } else { &[] };
+            self.services.memory.update(listener, remember, forget);
+        }
+        if self.talk_game.as_ref().is_some_and(|game| game.finished) {
+            self.talk_game = None;
+        }
+        let now = chrono::Local::now().naive_local();
+        if self.services.keepsakes.away().is_some_and(|away| moments::has_left(away, now)) {
+            self.services.keepsakes.set_away(None); // She has welcomed them back.
+        }
+        if self.interrupted_turn.as_ref().is_some_and(|(turn, _)| self.tells_news(turn)) {
+            self.services.keepsakes.see_changes(changes::count());
+        }
+        let read = |(turn, _): &(Interaction, _)| matches!(turn, Interaction::Activity { .. });
+        if self.interrupted_turn.as_ref().is_some_and(read) {
+            self.poem_draft.clear();
+        }
     }
 
     /// Starts playing `lines` from the first one.
@@ -756,8 +1039,8 @@ impl Controller {
     /// Something went wrong: Monika explains, then everything resets.
     fn handle_error(&mut self, message: &str) {
         self.stage.place_center_large();
-        self.visitor = None;
-        self.look = Look::new(Character::Monika);
+        self.guests.clear();
+        self.look = self.dressed(Character::Monika);
         self.dialogue.set_speed(50.0);
         self.actions.clear();
         self.recovering_from_error = true;
@@ -781,15 +1064,24 @@ impl Controller {
         let Some(line) = self.script.get(self.line_index).cloned() else {
             return;
         };
+        self.end_aside(); // Her own face for this line.
         self.dialogue.say(&line.saying);
         if line.speaker.is_none()
             && self.pending_reply.is_none()
             && !self.script[self.line_index..].iter().any(|line| line.speaker.is_some())
         {
-            self.visitor = None; // She has said her last words and left.
+            self.dismiss_visitors(); // She has said her last words and left.
         }
+        let newcomer = line.speaker.map(|speaker| self.dressed(speaker));
         let look = match line.speaker {
-            Some(speaker) => self.visitor.insert(Look::new(speaker)),
+            Some(speaker) => {
+                let known = self.guests.iter().position(|look| look.character == speaker);
+                let i = known.unwrap_or_else(|| {
+                    self.guests.extend(newcomer);
+                    self.guests.len() - 1
+                });
+                &mut self.guests[i]
+            }
             None => &mut self.look,
         };
         look.expression = line.expression;
@@ -802,20 +1094,6 @@ impl Controller {
     }
 
     fn advance(&mut self) {
-        // A line that offers the Discord server asks before moving on (once); answering
-        // the popup advances.
-        if let Some(line) = self.script.get_mut(self.line_index)
-            && line.offer_discord
-        {
-            line.offer_discord = false;
-            self.show_popup(
-                "Join the DDLC Desktop Discord server for help and news?",
-                &["Join", "Not now"],
-                PopupKind::JoinDiscord,
-            );
-            return;
-        }
-
         // The reply is still being written: wait for its next line instead of ending.
         if self.pending_reply.is_some()
             && self.phase == Phase::Talking
@@ -847,18 +1125,14 @@ impl Controller {
 
     /// The character is done talking: over to the user.
     fn end_turn(&mut self) {
-        self.visitor = None;
+        self.dismiss_visitors();
         // The user's answer is next.
         self.services.ai.warm_up(crate::ai::services(&self.config));
-        if self.actions.is_empty() {
-            self.phase = Phase::Idle;
-            self.refresh_display();
-        } else {
-            match self.config.input_mode {
-                InputMode::Text => self.await_input(),
-                InputMode::Choice => self.await_choice(false),
-            }
-            self.input_mode_switchable = true;
+        // Without suggestions there is still the text field.
+        self.input_mode_switchable = !self.actions.is_empty();
+        match self.config.input_mode {
+            InputMode::Choice if self.input_mode_switchable => self.await_choice(false),
+            _ => self.await_input(),
         }
     }
 
@@ -904,9 +1178,10 @@ impl Controller {
             }
             Phase::AwaitingChoice => {
                 self.show_choice_prompt();
-                self.input_mode_switchable = self.poem.is_none();
+                let menu = self.choice.as_ref().map(|choice| choice.purpose);
+                self.input_mode_switchable = menu == Some(ChoicePurpose::AiAction);
             }
-            Phase::AwaitingInput => self.input_mode_switchable = true,
+            Phase::AwaitingInput => self.input_mode_switchable = !self.actions.is_empty(),
             Phase::AwaitingSettingsInput => {}
         }
     }
@@ -935,6 +1210,16 @@ impl Controller {
     /// The volume (0–100) to play UI sounds at, or `None` if they are off.
     pub fn ui_sound_volume(&self) -> Option<u32> {
         self.config.ui_sounds.then_some(self.config.sound_volume)
+    }
+
+    /// The volume (0-100) of the piano, which is there to be heard even without UI sounds.
+    pub fn note_volume(&self) -> u32 {
+        self.config.sound_volume
+    }
+
+    /// The shell reports where the mouse is over the window, if it is.
+    pub fn set_pointer(&mut self, pointer: Option<(f32, f32)>) {
+        self.pointer = pointer;
     }
 
     /// Shows `message` in a popup (for things the shell finds out, like a failed update).
@@ -967,13 +1252,19 @@ impl Controller {
         if !std::mem::take(&mut self.recovering_from_error) {
             self.draft.clear();
         }
+        self.known_song = None;
+        self.end_aside();
         self.text_input = None;
         self.choice = None;
-        self.poem = None;
-        self.visitor = None;
+        if let Some(game) = self.game.take() {
+            self.close_piano(game.paused_music);
+        }
+        self.talk_game = None;
+        self.study = None;
+        self.guests.clear();
 
         self.dialogue.clear();
-        self.look = Look::new(self.config.character);
+        self.look = self.dressed(self.config.character);
         self.stage.reset();
         self.phase = Phase::Idle;
         self.show_main_menu();
@@ -990,6 +1281,7 @@ impl Controller {
 
     fn set_character(&mut self, character: Character, warn_about_preset: bool) {
         self.config.character = character;
+        self.config.group.retain(|c| *c != character);
         if !character.supports_preset(&self.config.behaviour_preset) {
             if warn_about_preset {
                 self.show_message(&format!(
@@ -1042,7 +1334,7 @@ impl Controller {
 
 /// Whether the user is there and not busy with something full screen.
 fn user_is_free() -> bool {
-    cfg!(test) || crate::platform::user_is_free()
+    cfg!(test) || crate::paths::is_isolated() || crate::platform::user_is_free()
 }
 
 fn now_unix() -> i64 {
@@ -1094,7 +1386,7 @@ mod tests {
         (url, rx)
     }
 
-    fn controller(dir: &std::path::Path, endpoint: String) -> Controller {
+    pub(super) fn controller(dir: &std::path::Path, endpoint: String) -> Controller {
         let config_store = ConfigStore::with_secrets(
             dir.join("config.json"),
             Box::new(MemorySecrets::default()),
@@ -1116,8 +1408,10 @@ mod tests {
             config_store,
             history: Box::new(JsonHistoryRepository::open(dir.join("history.json"))),
             memory: MemoryStore::open(dir.join("memories.json")),
+            keepsakes: Keepsakes::open(dir.join("keepsakes.json")),
             ai: AiClient::new(waker.clone()).unwrap(),
             presence: PresenceService::new(),
+            now_playing: NowPlaying::default(),
             updater: Updater::new(dir.join("updater.exe"), dir.to_path_buf()),
             music: MusicPlayer::new(None, dir),
             waker,
@@ -1148,19 +1442,44 @@ mod tests {
     }
 
     #[test]
+    fn she_only_changes_when_asked_after_dressing() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = controller(dir.path(), "http://127.0.0.1:1".into());
+        let said = Interaction::CustomMessage("Hi".into());
+        let mut turn = |interaction: Interaction, style: &str| {
+            let json = format!(
+                r#"{{"interactions":[{{"saying":"Hello.","expression":"a","pose":"neutral"}}],"actions":[]{style}}}"#
+            );
+            c.present = vec![Character::Yuri, Character::Monika];
+            c.interrupted_turn = Some((interaction, Vec::new()));
+            c.on_reply(Ok(crate::ai::response::parse_reply(&json, Character::Yuri).unwrap()));
+            (c.look.outfit, c.dressed(Character::Yuri).outfit, c.dressed(Character::Monika).outfit)
+        };
+        let monika = Character::Monika.usual_outfit(chrono::Local::now().naive_local());
+        let wears = |outfit| (outfit, outfit, monika); // What the host wears isn't the listener's.
+        assert_eq!(turn(Interaction::Click, ""), wears("normal"));
+        assert_eq!(turn(Interaction::Click, r#","style":"winter_coat""#), wears("winter_coat"));
+        assert_eq!(turn(Interaction::Click, r#","style":"casual""#), wears("winter_coat"));
+        assert_eq!(turn(said, r#","style":"casual""#), wears("casual"));
+        assert_eq!(turn(Interaction::Click, ""), wears("casual"));
+        // Also after a restart.
+        drop(c);
+        assert_eq!(controller(dir.path(), "http://127.0.0.1:1".into()).look.outfit, "casual");
+    }
+
+    #[test]
     fn a_failure_nobody_asked_for_keeps_the_conversation() {
         let dir = tempfile::tempdir().unwrap();
         let (url, _requests) = failing_server();
         let mut c = controller(dir.path(), url);
 
+        // Nobody asked for this turn, so nobody hears about it failing.
         c.begin_think(Interaction::ReachOut);
-        assert_eq!(c.phase, Phase::Thinking);
         wait_for_reply(&mut c);
+        assert!(c.popup.is_none());
         assert_eq!(c.phase, Phase::AwaitingInput);
         assert_eq!(c.look.character, Character::Yuri, "Monika doesn't take over");
-        assert_eq!(c.script.len(), 1);
-        assert_eq!(c.actions, ["Tell me more"]);
-        assert!(!c.recovering_from_error && !c.needs_awake && c.popup.is_none());
+        assert_eq!((c.script.len(), c.actions.len()), (1, 1));
 
         // An ordinary message that really fails still gets the error story.
         c.begin_think(Interaction::Click);
@@ -1193,7 +1512,8 @@ mod tests {
         c.on_reply(Err(AiError::Stalled));
         c.click();
         c.click();
-        assert_eq!(c.phase, Phase::Idle);
+        assert_eq!(c.phase, Phase::AwaitingInput, "the text field opens either way");
+        assert!(!c.input_mode_switchable, "there is nothing to choose from");
     }
 
     /// Makes it time for her to speak up.
@@ -1363,7 +1683,7 @@ mod tests {
         c.on_reply(Ok(crate::ai::response::parse_reply(json, Character::Yuri).unwrap()));
         let mut seen = Vec::new();
         while c.phase == Phase::Talking {
-            seen.push(c.visitor().map(|(look, speaks)| (look.character, speaks)));
+            seen.push(c.guests().first().map(|g| (g.character, c.has_the_word(g.character))));
             c.dialogue.finish();
             c.dialogue.tick(0.0);
             c.advance();
@@ -1371,42 +1691,530 @@ mod tests {
         let natsuki = |speaks| Some((Character::Natsuki, speaks));
         assert_eq!(seen, [None, natsuki(true), natsuki(false), natsuki(true), None]);
         assert_eq!(c.look.character, Character::Yuri);
-        assert!(c.visitor().is_none() && c.phase == Phase::AwaitingInput);
+        assert!(c.guests().is_empty() && c.phase == Phase::AwaitingInput);
     }
 
     #[test]
-    fn the_poem_game_sends_the_picked_words() {
+    fn a_group_stays_together() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = controller(dir.path(), String::new());
+        let here = |c: &Controller| c.guests().iter().map(|g| g.character).collect::<Vec<_>>();
+        c.press(ButtonAction::ToggleMore);
+        assert!(c.buttons().iter().any(|b| b.label == "Group"));
+        c.press(ButtonAction::Open(SettingsPage::Group));
+        assert!(!c.buttons().iter().any(|b| b.action == ButtonAction::CallGroup && b.enabled));
+        c.press(ButtonAction::ToggleGroupMember(Character::Natsuki));
+        c.press(ButtonAction::ToggleGroupMember(Character::Monika));
+        c.press(ButtonAction::CallGroup);
+        assert_eq!((c.phase, c.menu), (Phase::Thinking, Menu::Main));
+        assert!(!c.more_open);
+        assert_eq!(here(&c), [Character::Natsuki, Character::Monika]);
+
+        c.pending_reply = None;
+        let json = r#"{"interactions":[
+            {"speaker":"Monika","saying":"Hi!","expression":"joyful","pose":"neutral"},
+            {"speaker":"Yuri","saying":"Oh?","expression":"nervous","pose":"neutral"}],
+            "actions":["Hello, everyone!"]}"#;
+        c.on_reply(Ok(crate::ai::response::parse_reply(json, Character::Yuri).unwrap()));
+        assert!(c.has_the_word(Character::Monika) && !c.has_the_word(Character::Yuri));
+        c.advance();
+        assert!(c.has_the_word(Character::Yuri) && !c.has_the_word(Character::Natsuki));
+        c.advance();
+        assert_eq!(c.phase, Phase::AwaitingInput);
+        assert_eq!(here(&c).len(), 2, "they stay for the answer");
+
+        // Nobody is in a group with herself, and it is still there after a restart.
+        c.press(ButtonAction::SwitchCharacter(Character::Monika));
+        assert_eq!(c.config.group, [Character::Natsuki]);
+        assert_eq!(c.services.config_store.load().group, [Character::Natsuki]);
+        c.press(ButtonAction::ToggleGroupMember(Character::Natsuki));
+        assert!(here(&c).is_empty());
+    }
+
+    #[test]
+    fn a_group_plays_together_in_a_larger_window() {
         let dir = tempfile::tempdir().unwrap();
         let (url, requests) = failing_server();
         let mut c = controller(dir.path(), url);
+        let alone = *c.stage();
+        c.config.group = vec![Character::Natsuki, Character::Monika, Character::Sayori];
+        c.press(ButtonAction::Do(play::Activities::Games));
+        pick(&mut c, "Truth or Dare");
+        let sent = requests.recv().unwrap();
+        assert!(sent.contains("Natsuki, Monika and Sayori play as well"));
+        answer(&mut c, r#"{"interactions":[{"speaker":"Yuri","saying":"Truth or dare?"}]}"#);
+        c.press(ButtonAction::StopActivity);
+        c.dialogue.finish();
+        c.tick(0.0);
+        assert!(c.stage().width() > alone.width() && c.stage().size == alone.size);
 
-        // Stopping goes back to the conversation.
-        c.start_poem();
-        assert!(!c.can_start_turn(), "nothing interrupts the game");
-        c.pick_choice(0);
-        c.pick_choice(5);
-        assert_eq!((c.phase, c.script.len()), (Phase::AwaitingInput, 1));
-        assert!(c.poem.is_none() && c.choice.is_none() && c.can_start_turn());
-
-        c.start_poem();
-        let mut picked = Vec::new();
-        while let Some(choice) = &c.choice {
-            picked.push(choice.options[0].clone());
-            c.pick_choice(0);
+        c.press(ButtonAction::Do(play::Activities::Games));
+        pick(&mut c, "NOU");
+        pick(&mut c, "Everyone");
+        for _ in 0..20_000 {
+            let board = c.board().unwrap();
+            if board.result().is_some() {
+                break;
+            }
+            // Whoever did something last is the one to see, and nobody else's words are left.
+            let (who, spots) = (board.who().unwrap(), board.spots());
+            assert!(c.has_the_word(who) && c.people().len() == 4);
+            let said = c.dialogue().visible().lines().nth(1).map(String::from);
+            assert!(said.is_none_or(|said| said.starts_with(who.name())));
+            match spots.as_slice() {
+                [] => c.tick(0.6),
+                spots => c.click_board(spots[crate::util::random_below(spots.len() as u64) as usize].1),
+            }
         }
-        assert_eq!(c.phase, Phase::Thinking);
-        assert!(requests.recv().unwrap().contains(&picked.join(", ")));
-        picked.sort();
-        picked.dedup();
-        assert_eq!(picked.len(), 8, "no word is offered again");
+        c.press(ButtonAction::StopActivity);
+        let sent = requests.recv().unwrap();
+        assert!(sent.contains("have just finished a game of NOU") && sent.contains("cards left"));
+        answer(&mut c, r#"{"interactions":[{"speaker":"Sayori","saying":"Again!"}]}"#);
+
+        c.press(ButtonAction::ToggleGroupMember(Character::Natsuki));
+        c.press(ButtonAction::ToggleGroupMember(Character::Sayori));
+        // Whoever only dropped by doesn't stay for a game.
+        c.press(ButtonAction::BackToMain);
+        c.guests.push(Look::new(Character::Sayori));
+        c.phase = Phase::AwaitingInput;
+        c.press(ButtonAction::Do(play::Activities::Games));
+        pick(&mut c, "Hangman");
+        pick(&mut c, "Everyone");
+        assert!(c.guests().iter().all(|look| look.character == Character::Monika));
+        c.press(ButtonAction::StopActivity);
+
+        c.press(ButtonAction::ToggleGroupMember(Character::Monika));
+        assert!(c.is_animating() || c.stage().width() > alone.width());
+        for _ in 0..200 {
+            c.tick(0.016);
+        }
+        assert_eq!(*c.stage(), alone);
+    }
+
+    fn answer(c: &mut Controller, json: &str) {
+        c.pending_reply = None;
+        c.on_reply(Ok(crate::ai::response::parse_reply(json, c.config.character).unwrap()));
+    }
+
+    fn pick(c: &mut Controller, option: &str) {
+        let options = &c.choices().expect("a menu").options;
+        let index = options.iter().position(|o| o == option).expect(option);
+        c.pick_choice(index);
     }
 
     #[test]
-    fn learns_facts_and_can_have_nothing_to_say() {
+    fn the_user_writes_a_poem_and_she_reads_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (url, requests) = failing_server();
+        let mut c = controller(dir.path(), url);
+        let poem = ButtonAction::Do(play::Activities::Poem);
+
+        c.press(poem);
+        pick(&mut c, "Never mind");
+        assert!(c.phase == Phase::AwaitingInput && c.can_start_turn());
+
+        c.press(poem);
+        pick(&mut c, "Pick words");
+        assert!(!c.can_start_turn() && c.phase == Phase::Idle);
+        c.click();
+        assert_eq!(c.phase, Phase::Idle, "a click beside a word does nothing");
+        for _ in 0..20 {
+            c.click_board(0);
+        }
+        assert!(c.game.is_some(), "the last sticker still hops");
+        c.tick(1.0);
+        assert!(c.game.is_none() && c.phase == Phase::Thinking);
+        let sent = requests.recv().unwrap();
+        assert!(sent.contains("wrote a poem for the club") && sent.contains("Yuri reads it"));
+
+        // One of the user's own isn't lost if nobody can read it.
+        wait_for_reply(&mut c);
+        c.reset();
+        c.needs_awake = false;
+        c.press(poem);
+        pick(&mut c, "Write it myself");
+        c.edit(crate::text_edit::EditCommand::Insert("Rain / on glass".into()));
+        c.submit_input();
+        assert!(requests.recv().unwrap().contains("Rain"));
+        c.pending_reply = None;
+        c.on_reply(Err(AiError::Stalled));
+        assert_eq!(c.poem_draft, "Rain / on glass");
+        c.begin_think(Interaction::Activity { text: "x".into(), brief: true });
+        answer(&mut c, r#"{"interactions":[{"saying":"Oh."}]}"#);
+        assert_eq!(c.poem_draft, "");
+    }
+
+    #[test]
+    fn games_and_studying_hold_the_conversation() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = controller(dir.path(), String::new());
+        let has = |c: &Controller, label: &str| c.buttons().iter().any(|b| b.label == label);
+        c.press(ButtonAction::Do(play::Activities::Games));
+        pick(&mut c, "Chess");
+        pick(&mut c, "Play a game");
+        assert!(!has(&c, "PGN") && !has(&c, "Take back"));
+        // Two moves of the user's, whatever she answers.
+        for square in [8, 16, 15, 23] {
+            c.click_board(square);
+            while c.board().is_some_and(|b| b.is_moving()) {
+                std::thread::sleep(Duration::from_millis(2));
+                c.tick(0.05);
+            }
+        }
+        assert!(has(&c, "PGN") && has(&c, "Take back"));
+        let saved = c.take_commands().into_iter().filter_map(|command| match command {
+            ShellCommand::SaveGame(record) => Some(record),
+            _ => None,
+        });
+        let saved: Vec<_> = saved.collect();
+        assert_eq!(saved.len(), 1, "saved after every move, once there are four");
+        assert!(saved[0].name.ends_with(" vs Yuri.pgn") && saved[0].text.contains("1. a3 "));
+        c.press(ButtonAction::StopActivity);
+        assert_eq!(c.look.expression, Look::new(Character::Yuri).expression);
+
+        c.press(ButtonAction::Do(play::Activities::Games));
+        pick(&mut c, "Pong");
+        c.click_board(0);
+        assert!(c.holds_pointer().is_some() && c.is_animating());
+        c.notify("Something else.");
+        assert!(c.holds_pointer().is_none(), "a popup has to be reachable");
+        c.answer_popup(0);
+        assert!(c.holds_pointer().is_some());
+        c.pause_board();
+        assert!(c.holds_pointer().is_none() && !c.is_animating());
+        c.click_board(0);
+        c.press(ButtonAction::StopActivity);
+        assert!(c.holds_pointer().is_none());
+
+        for game in ["Chess", "Pong", "Hangman", "NOU", "Piano"] {
+            c.press(ButtonAction::Do(play::Activities::Games));
+            pick(&mut c, game);
+            if game == "Chess" {
+                pick(&mut c, "Play a game");
+            }
+            long_silence(&mut c);
+            c.tick(0.02);
+            assert!(c.board().is_some() && c.phase == Phase::Idle, "{game}");
+            assert!(has(&c, "Stop") && !has(&c, "Settings"));
+            c.press(ButtonAction::StopActivity);
+            assert_eq!(c.phase, Phase::AwaitingInput, "nothing to say about an unfinished game");
+        }
+
+        c.press(ButtonAction::Do(play::Activities::Games));
+        pick(&mut c, "Piano");
+        assert!(!has(&c, "Play for me"), "Yuri doesn't play");
+        c.config.character = Character::Monika;
+        assert!(has(&c, "Play for me"));
+        c.press(ButtonAction::Perform);
+        assert!(c.is_animating() && c.dialogue.visible().starts_with("Monika plays "));
+        c.config.character = Character::Yuri;
+        c.take_commands();
+        c.type_in_game("asdfghjk");
+        assert_eq!(c.take_commands().len(), 8);
+        c.press(ButtonAction::StopActivity);
+        assert_eq!(c.phase, Phase::Thinking);
+        answer(&mut c, r#"{"interactions":[{"saying":"Lovely."}]}"#);
+        c.dialogue.finish();
+        c.advance();
+
+        c.press(ButtonAction::Do(play::Activities::Study));
+        pick(&mut c, "25 minutes");
+        c.tick(0.0);
+        assert!(c.dialogue.visible().contains("25:00") || c.dialogue.visible().contains("24:5"));
+        long_silence(&mut c);
+        c.tick(0.0);
+        assert!(c.is_studying() && c.phase == Phase::Idle, "she keeps quiet");
+        c.end_study_now();
+        c.tick(0.0);
+        assert!(!c.is_studying() && c.phase == Phase::Thinking);
+    }
+
+    #[test]
+    fn she_lets_the_user_go_and_welcomes_them_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let (url, requests) = failing_server();
+        let mut c = controller(dir.path(), url);
+        let reply = r#"{"interactions":[{"saying":"Sleep well."}]}"#;
+        c.press(ButtonAction::Do(play::Activities::Off));
+        pick(&mut c, "Sleep");
+        assert!(requests.recv().unwrap().contains("is off to sleep and says goodbye"));
+        answer(&mut c, reply);
+        assert!(!c.may_speak_up(), "she keeps quiet");
+        c.begin_think(Interaction::CustomMessage("Good night".into()));
+        assert!(requests.recv().unwrap().contains("about to leave to sleep"));
+        answer(&mut c, reply);
+        assert!(!c.may_speak_up());
+
+        // The next morning.
+        let mut away = c.services.keepsakes.away().unwrap().clone();
+        away.since -= chrono::TimeDelta::minutes(485);
+        c.services.keepsakes.set_away(Some(away));
+        c.begin_think(Interaction::CustomMessage("Morning!".into()));
+        assert!(requests.recv().unwrap().contains("8 h 05 min ago"));
+        answer(&mut c, reply);
+        assert!(c.may_speak_up() && c.services.keepsakes.away().is_none());
+    }
+
+    #[test]
+    fn monika_hears_of_changes_once_and_old_moments_come_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let (url, requests) = failing_server();
+        let mut c = controller(dir.path(), url);
+        assert_eq!(c.services.keepsakes.changes_seen(), Some(changes::count()), "new to her");
+        c.config.character = Character::Monika;
+        c.services.keepsakes.see_changes(changes::count() - 1);
+        let say = |text: &str| Interaction::CustomMessage(text.into());
+        c.services.history.append(Character::Monika, ChatEntry::user_action("Max: \"My sister Clara plays the cello\""));
+        for i in 0..60 {
+            c.services.history.append(Character::Monika, ChatEntry::user_action(format!("Max: \"Day {i} was fine\"")));
+        }
+        c.begin_think(say("Clara has a concert with her cello"));
+        let sent = requests.recv().unwrap();
+        assert!(!sent.contains("she noticed it herself") && sent.contains("reminds Monika of earlier moments"));
+        answer(&mut c, r#"{"interactions":[{"saying":"Lovely."}]}"#);
+        c.begin_think(Interaction::WindowOpen);
+        assert!(requests.recv().unwrap().contains("she noticed it herself"));
+        answer(&mut c, r#"{"interactions":[{"saying":"I felt that."}]}"#);
+        c.begin_think(Interaction::WindowOpen);
+        let sent = requests.recv().unwrap();
+        assert!(!sent.contains("she noticed it herself") && sent.contains("aware of the program she lives in"));
+        c.config.character = Character::Yuri;
+        c.begin_think(say("Hello"));
+        assert!(!requests.recv().unwrap().contains("aware of the program she lives in"), "only Monika knows");
+    }
+
+    #[test]
+    fn the_user_picks_whom_to_play_in_a_group() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = controller(dir.path(), String::new());
+        c.config.group = vec![Character::Natsuki, Character::Monika];
+        c.guests = c.config.group.iter().map(|who| Look::new(*who)).collect();
+        let games = ButtonAction::Do(play::Activities::Games);
+        c.press(games);
+        pick(&mut c, "Chess");
+        pick(&mut c, "Play a game");
+        assert_eq!(c.choices().unwrap().options, ["Yuri", "Natsuki", "Monika", "Never mind"]);
+        pick(&mut c, "Never mind");
+        assert!(c.game.is_none() && c.phase == Phase::AwaitingInput);
+        c.press(games);
+        pick(&mut c, "Chess");
+        pick(&mut c, "Play a game");
+        pick(&mut c, "Natsuki");
+        assert!(c.has_the_word(Character::Natsuki) && !c.has_the_word(Character::Yuri));
+        c.press(ButtonAction::RestartGame);
+        assert_eq!(c.game.as_ref().unwrap().who(), Some(Character::Natsuki));
+        c.press(ButtonAction::StopActivity);
+        c.press(games);
+        pick(&mut c, "NOU");
+        assert_eq!(c.choices().unwrap().options[0], "Everyone");
+        pick(&mut c, "Monika");
+        assert_eq!(c.game.as_ref().unwrap().who(), Some(Character::Monika));
+        c.press(ButtonAction::StopActivity);
+        assert!(c.game.is_none() && c.guests.len() == 2);
+    }
+
+    #[test]
+    fn the_user_watches_two_of_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = controller(dir.path(), String::new());
+        let games = ButtonAction::Do(play::Activities::Games);
+        c.press(games);
+        pick(&mut c, "Chess");
+        pick(&mut c, "Watch two of them play");
+        pick(&mut c, "Monika");
+        assert_eq!(c.choices().unwrap().options, ["Yuri", "Natsuki", "Sayori", "Never mind"]);
+        pick(&mut c, "Yuri");
+        // Yuri lives here and Monika comes over: both are to be seen.
+        let here = |c: &Controller| c.people().iter().map(|(look, _)| look.character).collect::<Vec<_>>();
+        assert_eq!(here(&c).len(), 2);
+        assert!(c.dialogue.visible().contains("Monika is thinking, with white"));
+        assert!(c.buttons().iter().all(|b| !["Resign", "Offer draw", "Take back", "Scores"].contains(&&*b.label)));
+        c.press(ButtonAction::RestartGame);
+        assert!(c.dialogue.visible().contains("Yuri is thinking, with white"));
+        c.press(ButtonAction::StopActivity);
+        assert_eq!(here(&c), [Character::Yuri]);
+        c.press(games);
+        pick(&mut c, "Chess");
+        pick(&mut c, "Watch two of them play");
+        pick(&mut c, "Sayori");
+        pick(&mut c, "Never mind");
+        assert!(c.game.is_none() && c.phase == Phase::AwaitingInput);
+    }
+
+    #[test]
+    fn a_championship_is_resigned_adjourned_and_won() {
+        let dir = tempfile::tempdir().unwrap();
+        let (url, requests) = failing_server();
+        let mut c = controller(dir.path(), url);
+        let has = |c: &Controller, label: &str| c.buttons().iter().any(|b| b.label == label && b.enabled);
+        let games = ButtonAction::Do(play::Activities::Games);
+        let play = |c: &mut Controller, squares: &[usize]| {
+            for square in squares {
+                c.click_board(*square);
+                while c.board().is_some_and(|b| b.is_moving()) {
+                    std::thread::sleep(Duration::from_millis(2));
+                    c.tick(0.05);
+                }
+            }
+        };
+        c.press(games);
+        pick(&mut c, "Chess");
+        pick(&mut c, "Championship");
+        assert!(c.dialogue.visible().contains("Candidates, match 1 of 3"), "{}", c.dialogue.visible());
+        // Sayori comes over to play it.
+        assert_eq!(c.people()[0].0.character, Character::Sayori);
+        assert!(!has(&c, "New game") && !has(&c, "Resign"));
+        play(&mut c, &[8, 16, 15, 23]);
+        assert!(has(&c, "Resign") && has(&c, "Offer draw") && !has(&c, "Take back"));
+        c.press(ButtonAction::StopActivity);
+        assert!(c.popup.is_some() && c.guests.is_empty(), "adjourned");
+        c.answer_popup(0);
+
+        // The same game goes on, even after a restart of the program.
+        drop(c);
+        let (url, _) = failing_server();
+        let mut c = controller(dir.path(), url);
+        c.press(games);
+        pick(&mut c, "Chess");
+        pick(&mut c, "Championship");
+        assert!(c.dialogue.visible().contains("adjourned game goes on") && has(&c, "Resign"));
+        c.press(ButtonAction::Resign);
+        c.answer_popup(1);
+        assert!(has(&c, "Resign"), "thought better of it");
+        c.press(ButtonAction::Resign);
+        c.answer_popup(0);
+        assert!(c.dialogue.visible().contains("You resign. Sayori wins. The match against Sayori: 0:1."));
+        assert_eq!(c.services.keepsakes.rivalry(Character::Sayori).unwrap().her, 1);
+        assert!(has(&c, "Next game") && has(&c, "Done"));
+        c.press(ButtonAction::ToggleScores);
+        let shown = format!("{:?}", c.board_shapes());
+        assert!(shown.contains("Candidates 1") && c.board_spots().is_empty() && has(&c, "Board"));
+        c.press(ButtonAction::ToggleScores);
+        assert!(c.board_spots().len() == 64);
+        c.press(ButtonAction::RestartGame);
+        // Black this time, and the match is lost.
+        while c.board().is_some_and(|b| b.is_moving()) {
+            std::thread::sleep(Duration::from_millis(2));
+            c.tick(0.05);
+        }
+        play(&mut c, &[48, 40]);
+        c.press(ButtonAction::Resign);
+        c.answer_popup(0);
+        assert!(c.dialogue.visible().contains("you are out") && !has(&c, "Next game"));
+        drop(requests);
+        c.press(ButtonAction::StopActivity);
+        assert!(c.game.is_none() && c.phase == Phase::Thinking);
+        // The scoreboard keeps it until the next one begins.
+        let mut championship = c.services.keepsakes.championship().clone();
+        assert_ne!(championship, Default::default());
+        championship.begin();
+        assert_eq!(championship, Default::default());
+    }
+
+    #[test]
+    fn a_rematch_starts_with_the_score() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = controller(dir.path(), String::new());
+        for id in 0..3 {
+            c.services.keepsakes.add_match(Character::Yuri, crate::games::Match {
+                id: id.to_string(),
+                user_won: Some(false),
+                first: "e4".into(),
+                slips: vec!["left a knight where it could be taken".into()],
+            });
+        }
+        c.press(ButtonAction::Do(play::Activities::Games));
+        pick(&mut c, "Chess");
+        pick(&mut c, "Play a game");
+        let said = c.dialogue.visible().to_string();
+        assert!(said.contains("You 0, Yuri 3") && said.contains("watch your knights"), "{said}");
+    }
+
+    #[test]
+    fn talking_games_end_by_themselves() {
+        let dir = tempfile::tempdir().unwrap();
+        let (url, requests) = failing_server();
+        let mut c = controller(dir.path(), url);
+        c.press(ButtonAction::Do(play::Activities::Games));
+        pick(&mut c, "20 Questions");
+        assert!(requests.recv().unwrap().contains("thought of: "));
+        answer(&mut c, r#"{"interactions":[{"saying":"Ask away."}]}"#);
+        let kept = c.services.history.entries(Character::Yuri);
+        assert!(!format!("{kept:?}").contains("thought of: "), "the word isn't in the history");
+        for i in 0..20 {
+            assert!(c.talk_game.is_some(), "{i}");
+            c.begin_think(Interaction::CustomMessage("Hm?".into()));
+            answer(&mut c, r#"{"interactions":[{"saying":"No."}]}"#);
+        }
+        assert!(c.talk_game.is_none());
+    }
+
+    #[test]
+    fn a_group_remembers_together() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = controller(dir.path(), String::new());
+        c.config.group = vec![Character::Natsuki];
+        let said = |c: &Controller, who| match c.services.history.entries(who).last() {
+            Some(ChatEntry::CharacterResponse { sayings, .. }) => sayings.clone(),
+            other => panic!("{other:?}"),
+        };
+        c.begin_think(Interaction::CustomMessage("Tea?".into()));
+        answer(&mut c, r#"{"interactions":[{"speaker":"Yuri","saying":"\"Please.\""},
+            {"speaker":"Natsuki","saying":"\"Ew.\""}],"remember":["Likes tea."]}"#);
+        assert_eq!(said(&c, Character::Yuri), ["\"Please.\"", "Natsuki says: \"Ew.\""]);
+        assert_eq!(said(&c, Character::Natsuki), ["Yuri says: \"Please.\"", "\"Ew.\""]);
+        assert!(c.services.history.entries(Character::Monika).is_empty());
+        assert_eq!(c.services.memory.facts(Character::Natsuki), ["Likes tea."]);
+
+        // What didn't get through is gone everywhere.
+        c.begin_think(Interaction::CustomMessage("Hello?".into()));
+        assert_eq!(c.services.history.entries(Character::Natsuki).len(), 3);
+        c.pending_reply = None;
+        c.on_reply(Err(AiError::Stalled));
+        assert_eq!(c.services.history.entries(Character::Natsuki).len(), 2);
+        assert_eq!(c.services.history.entries(Character::Yuri).len(), 2);
+    }
+
+    #[test]
+    fn the_group_talks_by_itself_three_times_a_day() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = controller(dir.path(), String::new());
+        c.config.group = vec![Character::Sayori];
+        for i in 0..4 {
+            c.phase = Phase::AwaitingInput;
+            long_silence(&mut c);
+            c.tick(0.0);
+            assert_eq!(c.phase == Phase::Thinking, i < 3, "{i}");
+            c.pending_reply = None;
+        }
+    }
+
+    #[test]
+    fn scenes_and_history_open_from_their_pages() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = controller(dir.path(), String::new());
+        c.config.group = vec![Character::Natsuki];
+        c.press(ButtonAction::Open(SettingsPage::Group));
+        c.press(ButtonAction::OpenScenes);
+        pick(&mut c, "Yuri and Natsuki argue");
+        assert_eq!(c.phase, Phase::Thinking);
+        answer(&mut c, r#"{"interactions":[{"saying":"\"Hm.\""}]}"#);
+
+        c.press(ButtonAction::Open(SettingsPage::History));
+        assert_eq!(c.log().unwrap().last().unwrap(), "Yuri: \"Hm.\"");
+        assert!(c.scroll_log(-50) && !c.log().unwrap().is_empty());
+        c.press(ButtonAction::BackToMain);
+        assert!(c.log().is_none() && !c.scroll_log(1));
+    }
+
+    #[test]
+    fn learns_facts_and_stays_quiet_with_nothing_to_say() {
         let dir = tempfile::tempdir().unwrap();
         let mut c = controller(dir.path(), String::new());
         let reply = |json: &str| crate::ai::response::parse_reply(json, Character::Yuri).unwrap();
 
+        c.begin_think(Interaction::Click);
+        c.pending_reply = None;
         c.on_reply(Ok(reply(
             r#"{"interactions":[{"saying":"Oh."}],"actions":[],"remember":["Likes tea."]}"#,
         )));
@@ -1422,5 +2230,48 @@ mod tests {
         c.on_reply(Ok(reply(r#"{"interactions":[],"actions":[]}"#)));
         assert_eq!((c.phase, c.script.len()), (Phase::AwaitingInput, 1));
         assert_eq!(c.actions, ["Go on"]);
+    }
+
+    #[test]
+    fn she_follows_the_music() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = controller(dir.path(), String::new());
+        c.needs_awake = false;
+        let play = |c: &Controller, title: &str| {
+            let (title, artist) = (title.into(), "Dan Salvato".into());
+            c.services.now_playing.set(Some(Song { title, artist }));
+        };
+        let said = |c: &Controller| match c.services.history.entries(Character::Yuri).last() {
+            Some(ChatEntry::UserAction { action, .. }) => action.clone(),
+            other => panic!("{other:?}"),
+        };
+        let idle = |c: &mut Controller, seconds| {
+            c.pending_reply = None;
+            c.phase = Phase::AwaitingInput;
+            c.last_activity = Instant::now().checked_sub(Duration::from_secs(seconds)).unwrap();
+        };
+        play(&c, "Your Reality");
+        c.begin_think(Interaction::Click);
+        assert!(said(&c).contains("\"Your Reality\" by Dan Salvato"));
+        c.begin_think(Interaction::Click);
+        assert!(!said(&c).contains("Your Reality"), "she knows");
+
+        // A new song: she brings it up herself, but not right away and not every one.
+        play(&c, "Poem Panic!");
+        c.song_at = Instant::now();
+        idle(&mut c, 5);
+        c.maybe_reach_out();
+        assert!(!said(&c).contains("Poem Panic!"));
+        idle(&mut c, 60);
+        c.maybe_reach_out();
+        assert!(said(&c).contains("notices the song") && said(&c).contains("Poem Panic!"));
+        play(&c, "Okay, Everyone!");
+        idle(&mut c, 60);
+        c.maybe_reach_out();
+        assert!(!said(&c).contains("Okay, Everyone!"), "too soon");
+
+        c.config.follow_music = false;
+        c.begin_think(Interaction::Click);
+        assert!(!said(&c).contains("Okay, Everyone!"));
     }
 }

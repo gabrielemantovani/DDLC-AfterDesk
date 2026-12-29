@@ -6,7 +6,7 @@ use std::sync::Arc;
 use anyhow::{Context, bail};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use tiny_skia::Pixmap;
-use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM};
+use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
     AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION,
     CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, HBITMAP,
@@ -278,19 +278,36 @@ pub fn work_area(window: Option<&Window>) -> Option<Area> {
     }
 }
 
+pub fn hold_pointer(area: Option<Area>) {
+    let rect = area.map(|a| RECT {
+        left: a.left,
+        top: a.top,
+        right: a.left + a.width,
+        bottom: a.top + a.height,
+    });
+    // SAFETY: the pointer is null or to a local that outlives the call.
+    unsafe {
+        windows_sys::Win32::UI::WindowsAndMessaging::ClipCursor(
+            rect.as_ref().map_or(ptr::null(), |r| r as *const RECT),
+        );
+    }
+}
+
 pub fn claim_single_instance() -> Option<Box<dyn Fn() + Send>> {
     use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
     use windows_sys::Win32::System::Threading::{
         CreateEventW, INFINITE, SetEvent, WaitForSingleObject,
     };
-    let name: Vec<u16> = "Local\\DDLCDesktop.Show\0".encode_utf16().collect();
+    // A copy that is only tried out must neither wake the real one nor be taken for it.
+    let suffix = if crate::paths::is_isolated() { ".Isolated" } else { "" };
+    let name: Vec<u16> = format!("Local\\DDLCDesktop.Show{suffix}\0").encode_utf16().collect();
     // SAFETY: `name` is null-terminated. The handle is kept until the process ends, which
     // is what marks this copy as running.
     unsafe {
         let event = CreateEventW(ptr::null(), 0, 0, name.as_ptr());
         if event.is_null() {
             log::warn!("Couldn't check for another copy: {}", std::io::Error::last_os_error());
-            return Some(Box::new(std::thread::park));
+            return Some(Box::new(|| std::thread::park()));
         }
         if GetLastError() == ERROR_ALREADY_EXISTS {
             SetEvent(event);

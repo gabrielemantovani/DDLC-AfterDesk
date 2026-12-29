@@ -63,8 +63,8 @@ impl Updater<'_> {
     fn status(&self) -> Result<ExitCode> {
         let current = self.install.current_version();
         match &current {
-            Some(v) => println!("DDLCDesktop {v}"),
-            None => println!("DDLCDesktop (version unknown)"),
+            Some(v) => println!("DDLC AfterDesk {v}"),
+            None => println!("DDLC AfterDesk (version unknown)"),
         }
         println!("Installed in {}", self.install.dir().display());
 
@@ -113,11 +113,11 @@ impl Updater<'_> {
         let current = self.install.current_version();
         let latest = self.github.latest(self.prerelease)?;
         if !is_newer(&latest.version, current.as_ref()) {
-            println!("DDLCDesktop is up to date ({}).", display(current.as_ref()));
+            println!("DDLC AfterDesk is up to date ({}).", display(current.as_ref()));
             return Ok(ExitCode::SUCCESS);
         }
         println!(
-            "Updating DDLCDesktop {} -> {}",
+            "Updating DDLC AfterDesk {} -> {}",
             display(current.as_ref()),
             latest.version
         );
@@ -209,7 +209,7 @@ impl Updater<'_> {
         }
         self.install.recover()?;
         println!(
-            "The last update didn't finish, so the previous version of DDLCDesktop was restored."
+            "The last update didn't finish, so the previous version of DDLC AfterDesk was restored."
         );
         Ok(ExitCode::SUCCESS)
     }
@@ -246,7 +246,7 @@ impl Updater<'_> {
             bail!("Can't write to {} even as administrator.", dir.display());
         }
         println!(
-            "Changing DDLCDesktop in {} needs administrator permission. Asking for it...",
+            "Changing DDLC AfterDesk in {} needs administrator permission. Asking for it...",
             dir.display()
         );
 
@@ -296,14 +296,14 @@ impl Updater<'_> {
             format!("older than the installed version ({current})")
         };
         match console::confirm(&format!(
-            "DDLCDesktop {version} is {what}. Install it anyway?"
+            "DDLC AfterDesk {version} is {what}. Install it anyway?"
         )) {
             Some(true) => Ok(true),
             Some(false) => {
                 println!("Cancelled.");
                 Ok(false)
             }
-            None => bail!("DDLCDesktop {version} is {what}. Use --yes to install it anyway."),
+            None => bail!("DDLC AfterDesk {version} is {what}. Use --yes to install it anyway."),
         }
     }
 
@@ -311,7 +311,7 @@ impl Updater<'_> {
         let version = &release.version;
         let Some(asset) = release.package() else {
             bail!(
-                "Release {} has no DDLCDesktop package to install (see {}).",
+                "Release {} has no DDLC AfterDesk package to install (see {}).",
                 version.tag(),
                 release.page
             );
@@ -337,14 +337,14 @@ impl Updater<'_> {
     /// Swaps the unpacked package into the install folder.
     fn finish(&self, package: &Package, version: &Version) -> Result<()> {
         self.install.wait_for_app_exit(APP_EXIT_TIMEOUT, || {
-            println!("Waiting for DDLCDesktop to close...")
+            println!("Waiting for DDLC AfterDesk to close...")
         })?;
         if self.install.recover()? {
             println!("The last update didn't finish, so it was undone first.");
         }
         println!("Installing...");
         self.install.apply(package, version)?;
-        println!("DDLCDesktop {version} installed.");
+        println!("DDLC AfterDesk {version} installed.");
         Ok(())
     }
 }

@@ -23,6 +23,7 @@ use serde_json::json;
 use super::request::{
     FREE_ROUTER, GROQ_URL, ask_to_continue, ping, schema_field,
 };
+use super::privacy::protect;
 use super::response::{
     InteractionScanner, Reply, answered_by, api_error, interpret, item_lines, truncated,
 };
@@ -94,7 +95,9 @@ const SPENT_COOLDOWN: Duration = Duration::from_secs(3600);
 
 /// How often the list is gone through when every model is busy, and the pause in between
 /// (longer each time). Places in a crowded free pool open up within seconds.
-const ROUNDS: u32 = 4;
+const ROUNDS: u32 = 8;
+/// The round from which on the slow free router is asked too.
+const ROUTER_ROUND: u32 = 3;
 const ROUND_PAUSE: Duration = Duration::from_millis(if cfg!(test) { 20 } else { 1500 });
 
 /// How often another model is asked to finish a reply that broke off.
@@ -153,14 +156,12 @@ impl AiClient {
         let result = self.spawn(
             async move {
                 let mut result =
-                    run_routes(&http, &learned, &routes, character, &mut sink, HEAD_START).await;
+                    run_routes(&http, &learned, &routes, character, &mut sink, HEAD_START)
+                        .await;
                 if let Ok(reply) = &mut result {
                     finish(&http, &learned, &routes, character, &mut sink, reply).await;
                 }
-                // A model on its own is asked in any case.
-                if routes.len() > 1 {
-                    watch_resting(http, learned, &routes);
-                }
+                watch_resting(http, learned, &routes);
                 result
             },
             || Err(AiError::Transport("The request was interrupted.".into())),
@@ -309,7 +310,7 @@ fn rest(learned: &SharedLearned, payload: &Value, error: &AiError) {
     };
     let failures = l.resting.get(model).map_or(0, |(_, failures)| *failures);
     let time = match error {
-        e if e.is_spent_for_today() => SPENT_COOLDOWN,
+        e if e.is_spent_for_today() || e.is_not_private() => SPENT_COOLDOWN,
         AiError::Stalled => STALL_COOLDOWN,
         e if e.is_busy() => (BUSY_COOLDOWN * 2u32.pow(failures.min(4))).min(STALL_COOLDOWN),
         _ => return,
@@ -355,7 +356,7 @@ async fn finish(
         log::info!("The reply broke off after {} lines; asking for the rest", reply.lines.len());
         let mut routes = routes.to_vec();
         for (endpoint, payload) in &mut routes {
-            ask_to_continue(payload, endpoint.format, &reply.history_entry);
+            ask_to_continue(payload, endpoint.format, &reply.history_entry, character);
         }
         sink.sent = 0;
         match run_routes(http, learned, &routes, character, sink, HEAD_START).await {
@@ -466,7 +467,7 @@ async fn run_routes(
             }
             // The slowest one, so not while asking the others again may be enough.
             let too_early = payload["model"] == FREE_ROUTER
-                && round + 1 < ROUNDS
+                && round < ROUTER_ROUND
                 && (!busy.is_empty() || !running.is_empty());
             if !nothing_awake && out_for_long(learned, payload) {
                 continue; // Asking again a moment later won't help.
@@ -597,8 +598,8 @@ fn watch_resting(http: reqwest::Client, learned: SharedLearned, routes: &[(Endpo
 async fn ping_resting(http: &reqwest::Client, learned: &SharedLearned) {
     let resting: Vec<(String, Endpoint)> = learned.lock().map_or(Vec::new(), |l| {
         let out = |model: &String| l.resting.get(model).is_some_and(|(t, _)| Instant::now() < *t);
-        // Two of Google's allow 20 requests a day: too few to spend on pings.
-        let scarce = |model: &str| crate::config::GEMINI_MODELS[1..].contains(&model);
+        // Google's best allow 20 requests a day: too few to spend on pings.
+        let scarce = |model: &str| crate::config::GEMINI_MODELS[..2].contains(&model);
         let in_use = l.in_use.iter().filter(|(model, _)| out(model) && !scarce(model));
         in_use.map(|(model, endpoint)| (model.clone(), endpoint.clone())).collect()
     });
@@ -608,7 +609,7 @@ async fn ping_resting(http: &reqwest::Client, learned: &SharedLearned) {
             .post(&endpoint.url)
             .bearer_auth(&endpoint.api_key)
             .timeout(PING_TIMEOUT)
-            .json(&ping(&model, endpoint.format));
+            .json(&ping(&model, &endpoint));
         pings.spawn(async move {
             let response = request.send().await.ok()?;
             let ok = response.status().is_success();
@@ -666,8 +667,10 @@ pub(super) async fn run_request(
                 }
             }
             Err(e) => {
-                log::error!("API returned an error: {e}");
-                log::debug!("Response was:\n{body}");
+                // A full model is an everyday thing, and the caller logs it.
+                if !e.is_temporary() {
+                    log::debug!("Response was:\n{body}");
+                }
                 return Err(e);
             }
         }
@@ -695,8 +698,8 @@ pub(super) async fn post_reply(
     // Groq can't stream a reply that has to follow a schema.
     let skip = endpoint.url == GROQ_URL
         || learned.lock().is_ok_and(|l| l.no_schema.contains(&key));
-    // A visit brings its own schema, for two speakers.
-    let (field, usual) = schema_field(endpoint.format, character, None);
+    // Visits and group chats bring their own schema, with speakers.
+    let (field, usual) = schema_field(endpoint.format, character, &[]);
     let mut plain_payload = payload.clone();
     let own = plain_payload.as_object_mut().and_then(|p| p.remove(field));
     let payload = &plain_payload;
@@ -739,11 +742,16 @@ async fn post(
 ) -> Result<(reqwest::StatusCode, String), AiError> {
     let mut payload = payload.clone();
     payload["stream"] = true.into();
-    let mut request = http
-        .post(&endpoint.url)
-        .header("X-Title", "DDLC Desktop")
-        .header("HTTP-Referer", "https://github.com/swzldev/DDLCDesktop")
-        .json(&payload);
+    if endpoint.private {
+        protect(&endpoint.url, &mut payload);
+    }
+    let mut request = http.post(&endpoint.url).json(&payload);
+    if !endpoint.private {
+        // For OpenRouter's public list of apps.
+        request = request
+            .header("X-Title", "DDLC AfterDesk")
+            .header("HTTP-Referer", "https://github.com/gabrielemantovani/DDLCDesktop");
+    }
     // Local servers often need no key at all.
     if !endpoint.api_key.is_empty() {
         request = request.bearer_auth(&endpoint.api_key);
@@ -751,7 +759,7 @@ async fn post(
 
     let mut deadline = tokio::time::Instant::now() + patience;
     // Even a model that keeps thinking has to start its answer at some point.
-    let latest = tokio::time::Instant::now() + patience.max(REQUEST_TIMEOUT);
+    let latest = tokio::time::Instant::now() + (patience * 3).min(REQUEST_TIMEOUT);
     let mut response = tokio::time::timeout_at(deadline, request.send())
         .await
         .map_err(|_| AiError::Stalled)?
@@ -1165,7 +1173,7 @@ mod tests {
         assert!(result.is_ok());
         assert_eq!(seen, ["busy", "broken", "busy"]);
 
-        // The slow free router only gets its turn in the last round.
+        // The slow free router only gets its turn in a later round.
         let (_, seen) = send(&[(a, "packed"), (a, FREE_ROUTER)]);
         assert_eq!(seen, ["packed", "packed", "packed", "packed", FREE_ROUTER]);
 

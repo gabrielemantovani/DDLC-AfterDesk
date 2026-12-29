@@ -62,7 +62,7 @@ jobs:
         run: |
           $tag = "${{ github.ref_name }}"
           $files = Get-ChildItem build/pkg/*.zip, build/installer/*.exe | ForEach-Object FullName
-          $options = @("--draft", "--title", "DDLCDesktop $tag", "--generate-notes")
+          $options = @("--draft", "--title", "DDLC AfterDesk $tag", "--generate-notes")
           # A version with a pre-release part (v3.1.0-beta.1) is published as a pre-release.
           if ($tag.Contains("-")) { $options += "--prerelease" }
           gh release create $tag @files @options

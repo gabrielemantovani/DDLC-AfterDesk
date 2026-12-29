@@ -23,6 +23,8 @@ pub enum InputField {
     UserName,
     Pronouns,
     Language,
+    /// A poem of the user's own, for her to read.
+    Poem,
 }
 
 impl InputField {
@@ -42,14 +44,16 @@ impl InputField {
             InputField::UserName => "Enter your name: ",
             InputField::Pronouns => "Enter your pronouns: ",
             InputField::Language => "Enter your language (does not affect UI): ",
+            InputField::Poem => "Your poem (use / for a new line): ",
         }
     }
 
     fn initial_value(self, cfg: &Config) -> String {
         match self {
-            InputField::SetupName | InputField::SetupPronouns | InputField::ApiMode => {
-                String::new()
-            }
+            InputField::SetupName
+            | InputField::SetupPronouns
+            | InputField::ApiMode
+            | InputField::Poem => String::new(),
             InputField::SetupApiKey | InputField::ApiKey => cfg.api_key.clone(),
             InputField::Model => cfg.model.clone(),
             InputField::TokenLimit => cfg.max_tokens.to_string(),
@@ -155,7 +159,8 @@ impl Controller {
 
     pub fn paste_input(&mut self) {
         if let Some(text) = services::clipboard_text() {
-            self.edit(EditCommand::Insert(text));
+            let poem = self.text_input.as_ref().is_some_and(|input| input.field == InputField::Poem);
+            self.edit(EditCommand::Insert(on_one_line(&text, if poem { " / " } else { " " })));
         }
     }
 
@@ -250,7 +255,7 @@ impl Controller {
             }
 
             F::GeminiKey | F::GroqKey => {
-                self.open_settings(SettingsPage::BackupKeys);
+                self.open_settings(SettingsPage::Extras);
                 let target = match field {
                     F::GroqKey => CheckTarget::GroqKey,
                     _ => CheckTarget::GeminiKey,
@@ -264,6 +269,8 @@ impl Controller {
                     }
                 }
             }
+
+            F::Poem => self.finish_poem(submitted, value),
 
             F::UserName | F::Pronouns | F::Language => {
                 if submitted {
@@ -284,7 +291,6 @@ impl Controller {
             InputField::ApiMode => match ApiProvider::parse(&value) {
                 Some(api) => {
                     self.config.api = api;
-                    self.config.quiet_mode |= !self.config.uses_free_model();
                     if api == ApiProvider::Custom && self.config.custom_endpoint.trim().is_empty() {
                         self.show_message(
                             "Your custom endpoint is empty. It must be set for custom mode to work.",
@@ -335,5 +341,28 @@ impl Controller {
                 supported.join(", ")
             ));
         }
+    }
+}
+
+/// Pasted text for a field, which has only one line. Without line breaks it stays as it is.
+fn on_one_line(text: &str, separator: &str) -> String {
+    let text = text.trim_end_matches(['\r', '\n']).replace('\t', " ");
+    if !text.contains('\n') {
+        return text;
+    }
+    let lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
+    lines.collect::<Vec<_>>().join(separator)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pasted_lines_stay_apart() {
+        assert_eq!(on_one_line("Small Enough\r\n\r\nStop\treading\r\n", " "), "Small Enough Stop reading");
+        assert_eq!(on_one_line("a\nb", " / "), "a / b");
+        assert_eq!(on_one_line("a key\r\n", " "), "a key");
+        assert_eq!(on_one_line(" and ", " "), " and ");
     }
 }

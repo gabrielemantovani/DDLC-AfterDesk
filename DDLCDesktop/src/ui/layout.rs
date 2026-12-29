@@ -46,9 +46,29 @@ pub mod metrics {
     /// How bright the character is drawn while a choice menu or popup covers her.
     pub const DIMMED_CHARACTER_BRIGHTNESS: f32 = 0.75;
 
-    /// How far to each side two characters stand, and how bright the one who listens is.
-    pub const VISIT_OFFSET: f32 = 0.18;
+    /// How far from the middle the outermost of two, three and four characters stand.
+    pub const PEOPLE_SPREAD: [f32; 3] = [0.18, 0.38, 0.54];
+    /// How wide the window is for one to four of them, in squares.
+    pub const ROOM: [f32; 4] = [1.0, 1.08, 1.48, 1.8];
+    /// The same around a game.
+    pub const ROOM_AROUND_GAME: [f32; 4] = [1.0, 2.0, 2.1, 2.6];
+    /// From the middle of a character to her sides.
+    pub const HALF_A_PERSON: f32 = 0.36;
+    /// How bright the ones who listen are.
     pub const LISTENER_BRIGHTNESS: f32 = 0.7;
+
+    /// How far to the right she stands next to a game.
+    pub const ASIDE_X: f32 = 0.33;
+    /// The same to the left of it, when there are more.
+    pub const ASIDE_LEFT_X: f32 = -0.64;
+    /// The furthest to the right.
+    pub const ASIDE_FAR_X: f32 = 0.78;
+
+    /// The page of the history: left, top, width and height.
+    pub const LOG_PAGE: (f32, f32, f32, f32) = (0.03, 0.03, 0.94, 0.65);
+    pub const LOG_PAD: f32 = 0.02;
+    pub const LOG_GAP: f32 = 0.01;
+    pub const LOG_FONT: f32 = 2.3;
 
     pub const POPUP_W: f32 = 0.6;
     pub const POPUP_H: f32 = 0.25;
@@ -89,6 +109,37 @@ pub mod metrics {
 }
 
 use metrics::*;
+
+/// How wide the window should be for `count` characters, in squares.
+pub fn room(count: usize, around_game: bool) -> f32 {
+    let rooms = if around_game { ROOM_AROUND_GAME } else { ROOM };
+    rooms[count.clamp(1, rooms.len()) - 1]
+}
+
+/// How far from the middle each of `count` characters stands around a game, from left to
+/// right, in a window that reaches `reach` to either side.
+pub fn places_around_game(count: usize, reach: f32) -> Vec<f32> {
+    let outer = reach - HALF_A_PERSON;
+    match count {
+        0 => Vec::new(),
+        1 => vec![ASIDE_X],
+        2 => vec![ASIDE_LEFT_X, ASIDE_X],
+        3 => vec![ASIDE_LEFT_X, ASIDE_X, outer.clamp(ASIDE_X, ASIDE_FAR_X)],
+        _ => vec![-outer.max(-ASIDE_LEFT_X), ASIDE_LEFT_X, ASIDE_X, outer.clamp(ASIDE_X, ASIDE_FAR_X)],
+    }
+}
+
+/// How far from the middle each of `count` characters stands, from left to right, in a window
+/// that reaches `reach` to either side.
+pub fn places(count: usize, reach: f32) -> Vec<f32> {
+    if count < 2 {
+        return vec![0.0; count];
+    }
+    let spread = PEOPLE_SPREAD[(count - 2).min(PEOPLE_SPREAD.len() - 1)];
+    let spread = spread.min((reach - HALF_A_PERSON).max(PEOPLE_SPREAD[0]));
+    let step = spread * 2.0 / (count - 1) as f32;
+    (0..count).map(|i| i as f32 * step - spread).collect()
+}
 
 /// Lays out the textbox buttons in a centred row.
 ///

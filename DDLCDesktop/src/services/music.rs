@@ -59,6 +59,8 @@ pub struct MusicPlayer {
     current: usize,
     /// The playing track; `None` while stopped.
     player: Option<Player>,
+    /// A track Monika performs at the piano, apart from the background music.
+    recital: Option<Player>,
     /// Tracks played before the current one, for "Previous" in shuffle mode.
     history: Vec<usize>,
     volume: f32,
@@ -89,6 +91,7 @@ impl MusicPlayer {
             tracks,
             current: 0,
             player: None,
+            recital: None,
             history: Vec::new(),
             volume: 0.5,
             shuffle: false,
@@ -144,6 +147,29 @@ impl MusicPlayer {
         self.player = None;
     }
 
+    pub fn has(&self, file: &str) -> bool {
+        self.tracks.iter().any(|t| t.file == file)
+    }
+
+    /// Plays the track with file name `file` once, leaving the background music where it
+    /// is. Returns whether it plays.
+    pub fn perform(&mut self, file: &str) -> bool {
+        self.recital = self
+            .tracks
+            .iter()
+            .position(|t| t.file == file)
+            .and_then(|index| self.open(index, self.mixer.as_ref()?));
+        self.recital.is_some()
+    }
+
+    pub fn stop_performing(&mut self) {
+        self.recital = None;
+    }
+
+    pub fn is_performing(&self) -> bool {
+        self.recital.as_ref().is_some_and(|p| !p.empty())
+    }
+
     pub fn next(&mut self) {
         if self.tracks.is_empty() {
             return;
@@ -179,7 +205,7 @@ impl MusicPlayer {
     /// Volume 0–100.
     pub fn set_volume(&mut self, volume: u32) {
         self.volume = volume.min(100) as f32 / 100.0;
-        if let Some(player) = &self.player {
+        for player in self.player.iter().chain(&self.recital) {
             player.set_volume(self.volume);
         }
     }
@@ -216,6 +242,11 @@ impl MusicPlayer {
     }
 
     fn load(&mut self, index: usize, mixer: &Mixer) -> bool {
+        self.player = self.open(index, mixer);
+        self.player.is_some()
+    }
+
+    fn open(&self, index: usize, mixer: &Mixer) -> Option<Player> {
         let track = &self.tracks[index];
         let source = match File::open(&track.path)
             .map_err(anyhow::Error::from)
@@ -224,15 +255,14 @@ impl MusicPlayer {
             Ok(source) => source,
             Err(e) => {
                 log::warn!("Failed to play {}: {e}", track.path.display());
-                return false;
+                return None;
             }
         };
         let player = Player::connect_new(mixer);
         player.set_volume(self.volume);
         player.append(source);
         log::info!("Now playing: {}", track.name);
-        self.player = Some(player);
-        true
+        Some(player)
     }
 
     /// A random track other than the current one (xorshift; nothing here needs better).
@@ -303,6 +333,29 @@ mod tests {
         assert_eq!(player.current_file(), Some("2.ogg"));
         player.select("not-a-track.ogg");
         assert_eq!(player.current_file(), Some("2.ogg"));
+    }
+
+    #[test]
+    fn a_performance_leaves_the_background_music_alone() {
+        let bgm = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/bgm");
+        if !bgm.join("credits.ogg").is_file() {
+            return;
+        }
+        // Nobody listens to this one, so nothing sounds.
+        let (mixer, _output) = rodio::mixer::mixer(
+            std::num::NonZero::new(2).unwrap(),
+            std::num::NonZero::new(44_100).unwrap(),
+        );
+        let mut player = MusicPlayer::new(Some(mixer), &bgm);
+        player.play();
+        player.pause();
+        assert!(player.perform("credits.ogg") && player.is_performing());
+        assert!(!player.is_playing() && player.current_file() == Some("1.ogg"));
+        player.stop_performing();
+        assert!(!player.is_performing());
+        assert!(!player.perform("not-a-track.ogg"));
+        player.play();
+        assert!(player.is_playing());
     }
 
     #[test]

@@ -16,7 +16,7 @@ pub enum CheckTarget {
     SetupKey,
     Key,
     Model,
-    /// The Gemini key.
+    /// The Gemini key that backs up the chat.
     GeminiKey,
     GroqKey,
 }
@@ -184,7 +184,7 @@ impl Controller {
             CheckTarget::SetupKey => {}
             CheckTarget::Key | CheckTarget::Model => self.open_settings(SettingsPage::Api),
             CheckTarget::GeminiKey | CheckTarget::GroqKey => {
-                self.open_settings(SettingsPage::BackupKeys);
+                self.open_settings(SettingsPage::Extras);
             }
         }
         match index {
@@ -205,10 +205,7 @@ impl Controller {
                 return;
             }
             CheckTarget::Key => self.config.api_key = value,
-            CheckTarget::Model => {
-                self.config.model = value;
-                self.config.quiet_mode |= !self.config.uses_free_model();
-            }
+            CheckTarget::Model => self.config.model = value,
             CheckTarget::GeminiKey | CheckTarget::GroqKey => {
                 self.restore_after_check(target);
                 self.set_extra_key(target, value);
@@ -228,8 +225,8 @@ impl Controller {
             self.dialogue.say("");
         } else if self.menu == Menu::Settings(SettingsPage::Api) {
             self.open_settings(SettingsPage::Api);
-        } else if self.menu == Menu::Settings(SettingsPage::BackupKeys) {
-            self.open_settings(SettingsPage::BackupKeys);
+        } else if self.menu == Menu::Settings(SettingsPage::Extras) {
+            self.open_settings(SettingsPage::Extras);
         }
     }
 
@@ -247,10 +244,10 @@ impl Controller {
         let message = if key.is_empty() {
             format!("The {noun} was removed.")
         } else {
-            format!("The {noun} was saved. It answers when the free models can't.")
+            format!("The {noun} was saved. It backs up the chat.")
         };
         *(if groq { &mut self.config.groq_key } else { &mut self.config.gemini_key }) = key;
-        self.open_settings(SettingsPage::BackupKeys);
+        self.open_settings(SettingsPage::Extras);
         self.show_message(&message);
     }
 

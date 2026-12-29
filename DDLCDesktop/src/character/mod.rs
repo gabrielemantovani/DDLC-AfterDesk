@@ -2,6 +2,8 @@
 //! sprite codes and system prompts. Adding a character means adding a variant here plus a
 //! profile in [`profile`] and prompts in [`prompts`].
 
+pub mod changes;
+pub mod outfits;
 pub mod profile;
 pub mod prompts;
 
@@ -55,11 +57,6 @@ impl Character {
             Character::Natsuki => 2,
             Character::Sayori => 3,
         }
-    }
-
-    /// Monika has no casual outfit sprites in the game files.
-    pub fn has_casual_outfit(self) -> bool {
-        self != Character::Monika
     }
 
     /// Named behaviour presets (excluding the implicit "default").

@@ -2,6 +2,8 @@
 
 use serde_json::{Value, json};
 
+use super::privacy;
+use super::response::tidy_saying;
 use crate::character::{Character, prompts};
 use crate::config::{ApiProvider, Config, GEMINI_MODELS};
 use crate::history::ChatEntry;
@@ -16,8 +18,10 @@ const HISTORY_STEP: usize = 20;
 /// How much of the conversation is sent, in characters (~50,000 tokens): room for months of
 /// chat within what the free models can read.
 const HISTORY_CHARS: usize = 200_000;
-/// The same where it costs money or has to fit a local model (~6,000 tokens).
-const MODEST_HISTORY_CHARS: usize = 24_000;
+
+/// How many older moments come back to her with a message, and how much of each.
+const RECALLED: usize = 4;
+const RECALLED_CHARS: usize = 300;
 
 /// OpenRouter's router that picks any free model able to take the request: the last
 /// resort, as free models come and go and are often rate-limited upstream.
@@ -28,6 +32,8 @@ const FREE_CHAT: [&str; 2] = ["prime-intellect/intellect-4:free", "~z-ai/glm-lat
 /// Asked after those and Gemini. With the user's own Google key on OpenRouter it has its
 /// own limits, so it can answer while the others are full.
 const FREE_SPARE: &str = "google/gemma-4-31b-it:free";
+/// One more for private mode, which rules out most of the others: its provider keeps nothing.
+const FREE_PRIVATE: &str = "recursive/flint-v1.1:free";
 
 /// Google's own API, in the `chat/completions` format.
 const GEMINI_URL: &str = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
@@ -36,12 +42,11 @@ const GEMINI_URL: &str = "https://generativelanguage.googleapis.com/v1beta/opena
 /// the others are.
 pub const GROQ_URL: &str = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_MODEL: &str = "qwen/qwen3.8-27b";
-/// Its free 8000 tokens a minute cover the prompt and the longest reply allowed, so both are kept
-/// short.
+/// Its free 8000 tokens a minute cover the prompt and the longest
+/// reply allowed, so all of them are kept short.
 const GROQ_MAX_TOKENS: u32 = 2500;
 const GROQ_HISTORY: u32 = 6;
 const GROQ_MEMORIES: usize = 20;
-
 /// The wire format of an endpoint, told apart by its URL.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ApiFormat {
@@ -69,12 +74,14 @@ impl ApiFormat {
     }
 }
 
-/// Where and how to send a request. No `Debug`: the key must not end up in a log.
-#[derive(Clone)]
+/// Where and how to send a request.
+#[derive(Debug, Clone)]
 pub struct Endpoint {
     pub url: String,
     pub api_key: String,
     pub format: ApiFormat,
+    /// Requests are prepared by [`privacy::protect`].
+    pub private: bool,
 }
 
 impl Endpoint {
@@ -84,6 +91,7 @@ impl Endpoint {
             format: ApiFormat::of(&url),
             url,
             api_key: api_key.into(),
+            private: false,
         }
     }
 
@@ -93,15 +101,19 @@ impl Endpoint {
             ApiProvider::OpenRouter => "https://openrouter.ai/api/v1/responses".to_string(),
             ApiProvider::Custom => config.custom_endpoint.trim().to_string(),
         };
-        Self::new(url, config.api_key.trim())
+        Self::new(url, config.api_key.trim()).with_privacy(config)
     }
 
     pub fn gemini(config: &Config) -> Self {
-        Self::new(GEMINI_URL, config.gemini_key.trim())
+        Self::new(GEMINI_URL, config.gemini_key.trim()).with_privacy(config)
     }
 
     pub fn groq(config: &Config) -> Self {
-        Self::new(GROQ_URL, config.groq_key.trim())
+        Self::new(GROQ_URL, config.groq_key.trim()).with_privacy(config)
+    }
+
+    fn with_privacy(self, config: &Config) -> Self {
+        Self { private: config.private_mode, ..self }
     }
 }
 
@@ -116,8 +128,6 @@ pub struct RequestContext {
     pub max_tokens: u32,
     pub history_size: u32,
     pub format: ApiFormat,
-    /// How much of the conversation fits, in characters.
-    pub history_chars: usize,
     /// OpenRouter's own fields (reasoning effort) are added.
     pub openrouter: bool,
     /// Lasting facts about the user, oldest first.
@@ -126,6 +136,12 @@ pub struct RequestContext {
     pub first_memory: usize,
     /// Another club member who takes part in this reply.
     pub visitor: Option<Character>,
+    /// The others in a group chat. Empty while there is a visitor.
+    pub group: Vec<Character>,
+    /// About this one reply, such as how long it should be. Not kept in the history.
+    pub note: String,
+    /// Earlier entries that have to do with the message, best first, by their number.
+    pub recalled: Vec<usize>,
 }
 
 impl RequestContext {
@@ -138,12 +154,14 @@ impl RequestContext {
             model: config.model.clone(),
             max_tokens: config.max_tokens,
             history_size: config.message_history_size,
-            history_chars: if config.uses_free_model() { HISTORY_CHARS } else { MODEST_HISTORY_CHARS },
             format: Endpoint::from_config(config).format,
             openrouter: config.api == ApiProvider::OpenRouter,
             memories: Vec::new(),
             first_memory: 0,
             visitor: None,
+            group: config.group.clone(),
+            recalled: Vec::new(),
+            note: String::new(),
         }
     }
 
@@ -153,7 +171,7 @@ impl RequestContext {
     pub fn build_payload(&self, history: &[ChatEntry], current: &ChatEntry) -> Value {
         let total = history.len();
         let oldest = total.saturating_sub(self.history_size as usize);
-        let mut room = self.history_chars;
+        let mut room = HISTORY_CHARS;
         let fitting = history[oldest..].iter().rev().take_while(|entry| {
             let size = self.format_entry(entry).len();
             let fits = size <= room;
@@ -172,6 +190,9 @@ impl RequestContext {
 
         let mut system =
             prompts::system_prompt(self.character, &self.preset, &self.pronouns, &self.language);
+        if self.character == Character::Monika {
+            system.push_str(&crate::character::changes::known());
+        }
         // What stays the same comes first: services reuse their work on an unchanged start.
         if recent_start > start {
             system.push_str("\n\nConversation so far:\n");
@@ -189,6 +210,11 @@ impl RequestContext {
         if let Some(visitor) = self.visitor {
             system.push_str(&prompts::visit_prompt(self.character, visitor));
         }
+        if !self.group.is_empty() {
+            system.push_str(&prompts::group_prompt(self.character, &self.group));
+        }
+        let guests: Vec<Character> = self.visitor.into_iter().chain(self.group.clone()).collect();
+        let speakers = Some(self.character).filter(|_| !guests.is_empty());
 
         let mut messages = vec![json!({ "role": "system", "content": system })];
         for entry in history[recent_start..]
@@ -197,10 +223,30 @@ impl RequestContext {
         {
             messages.push(match entry {
                 ChatEntry::UserAction { timestamp, action } => {
-                    json!({ "role": "user", "content": format!("[{timestamp}] {action}") })
+                    json!({ "role": "user", "content": format!("[{}] {action}", clock(timestamp)) })
                 }
-                response => json!({ "role": "assistant", "content": response_json(response) }),
+                response => json!({ "role": "assistant", "content": response_json(response, self.character, speakers) }),
             });
+        }
+        // Models copy their earlier replies more than they follow rules far above.
+        if let Some(Value::String(text)) = messages.last_mut().map(|m| &mut m["content"]) {
+            let name = self.character.name();
+            text.push_str(&self.what_comes_back(&history[..recent_start]));
+            if let ChatEntry::UserAction { timestamp, .. } = current
+                && let Some(now) = crate::util::local_time(timestamp)
+            {
+                text.push_str(&format!(
+                    "\n(The user's clock says it is {}, {}, whatever was said before.)",
+                    now.format("%A %-d %B %Y, %H:%M"),
+                    crate::util::part_of_day(now)
+                ));
+            }
+            text.push_str(&format!(
+                "\n(\"user_replies\" is what the user answers {name}: the user is \"I\" and {name} is \
+                 \"you\". Never put {name}'s own words or plans there. What {name} doesn't know \
+                 about the user, their files or their past, she doesn't invent. {})",
+                self.note
+            ));
         }
 
         let messages_key = match self.format {
@@ -219,26 +265,47 @@ impl RequestContext {
         if self.format == ApiFormat::ChatCompletions && self.model.starts_with("gemini") {
             payload["reasoning_effort"] = json!("low");
         }
-        if self.visitor.is_some() {
-            let (field, schema) = schema_field(self.format, self.character, self.visitor);
+        if !guests.is_empty() {
+            let (field, schema) = schema_field(self.format, self.character, &guests);
             payload[field] = schema;
         }
         payload
     }
 
+    /// The few older moments that belong to the message, oldest first.
+    fn what_comes_back(&self, older: &[ChatEntry]) -> String {
+        let mut picked: Vec<usize> =
+            self.recalled.iter().copied().filter(|i| *i < older.len()).take(RECALLED).collect();
+        if picked.is_empty() {
+            return String::new();
+        }
+        picked.sort_unstable();
+        let mut text = format!(
+            "\n(This reminds {} of earlier moments. She uses them only if they fit:",
+            self.character.name()
+        );
+        for i in picked {
+            let entry = self.format_entry(&older[i]);
+            let cut: String = entry.chars().take(RECALLED_CHARS).collect();
+            text.push_str(&format!("\n{cut}{}", if cut.len() < entry.len() { "..." } else { "" }));
+        }
+        text + ")"
+    }
+
     /// One-line summary of an entry for the "Conversation so far" section.
     fn format_entry(&self, entry: &ChatEntry) -> String {
         match entry {
-            ChatEntry::UserAction { timestamp, action } => format!("[{timestamp}] {action}"),
+            ChatEntry::UserAction { timestamp, action } => {
+                format!("[{}] {action}", clock(timestamp))
+            }
             ChatEntry::CharacterResponse {
                 timestamp,
                 sayings,
                 expression,
                 pose,
-                actions,
                 ..
             } => {
-                let mut out = format!("[{timestamp}] {}", self.character.name());
+                let mut out = format!("[{}] {}", clock(timestamp), self.character.name());
                 let looks: Vec<&str> = [expression.as_str(), pose.as_str()]
                     .into_iter()
                     .filter(|s| !s.is_empty())
@@ -247,10 +314,8 @@ impl RequestContext {
                     out.push_str(&format!(" ({})", looks.join(", ")));
                 }
                 out.push_str(": ");
-                out.push_str(&sayings.join(" "));
-                if !actions.is_empty() {
-                    out.push_str(&format!("\n  Actions: [{}]", actions.join(", ")));
-                }
+                let tidied = sayings.iter().flat_map(|s| tidy_saying(s, self.character));
+                out.push_str(&tidied.collect::<Vec<_>>().join(" "));
                 out
             }
         }
@@ -265,18 +330,22 @@ impl RequestContext {
 pub fn routes(
     config: &Config,
     visitor: Option<Character>,
+    note: &str,
     memories: &[String],
     history: &[ChatEntry],
     current: &ChatEntry,
 ) -> Vec<(Endpoint, Value)> {
     let base = RequestContext {
         memories: memories.to_vec(),
+        note: note.to_string(),
+        recalled: crate::history::recall(history, current),
         visitor,
+        group: if visitor.is_some() { Vec::new() } else { config.group.clone() },
         ..RequestContext::from_config(config)
     };
     let on_openrouter = config.api == ApiProvider::OpenRouter;
     let chosen = &config.model;
-    let free = config.uses_free_model();
+    let free = on_openrouter && chosen.ends_with(":free");
     let backups: &[&str] = if free { &FREE_CHAT } else { &[] };
     let route = |endpoint: Endpoint, model: &str| {
         let google = endpoint.url == GEMINI_URL;
@@ -289,6 +358,9 @@ pub fn routes(
         };
         if groq {
             context.max_tokens = GROQ_MAX_TOKENS;
+        }
+        // Google lets the spare read 16,000 tokens a minute: a long chat never fits.
+        if groq || (model == FREE_SPARE && *chosen != model) {
             context.history_size = context.history_size.min(GROQ_HISTORY);
             let old = context.memories.len().saturating_sub(GROQ_MEMORIES);
             context.memories.drain(..old);
@@ -305,17 +377,23 @@ pub fn routes(
         .into_iter()
         .map(|model| route(Endpoint::from_config(config), model));
     // A paid or local chat model was chosen on purpose: it isn't swapped for Google's.
+    let ask_gemini = !config.gemini_key.is_empty() && free;
     let gemini = GEMINI_MODELS
         .into_iter()
-        .filter(|_| free && !config.gemini_key.is_empty())
+        .filter(|_| ask_gemini)
         .map(|model| route(Endpoint::gemini(config), model));
     let mut others: Vec<_> = gemini.collect();
-    if free && !config.groq_key.is_empty() {
+    // The other two allow only 20 requests a day.
+    others.sort_by_key(|(_, payload)| payload["model"] != GEMINI_MODELS[2]);
+    if !config.groq_key.is_empty() && free {
         others.push(route(Endpoint::groq(config), GROQ_MODEL));
     }
     let mut routes: Vec<_> = own.chain(others).collect();
     if free && *chosen != *FREE_SPARE {
         routes.push(route(Endpoint::from_config(config), FREE_SPARE));
+    }
+    if free && config.private_mode && *chosen != *FREE_PRIVATE {
+        routes.push(route(Endpoint::from_config(config), FREE_PRIVATE));
     }
     if free {
         routes.push(route(Endpoint::from_config(config), FREE_ROUTER));
@@ -325,20 +403,25 @@ pub fn routes(
 
 /// The online services a message may go to.
 pub fn services(config: &Config) -> Vec<Endpoint> {
-    let own = (config.api != ApiProvider::Custom).then(|| Endpoint::from_config(config));
+    let own = Some(Endpoint::from_config(config)).filter(|_| config.api != ApiProvider::Custom);
     let gemini = (!config.gemini_key.is_empty()).then(|| Endpoint::gemini(config));
     let groq = (!config.groq_key.is_empty()).then(|| Endpoint::groq(config));
     [own, gemini, groq].into_iter().flatten().collect()
 }
 
 /// The smallest request that shows whether `model` has room.
-pub fn ping(model: &str, format: ApiFormat) -> Value {
+pub fn ping(model: &str, endpoint: &Endpoint) -> Value {
+    let format = endpoint.format;
     let messages_key = match format {
         ApiFormat::Responses => "input",
         ApiFormat::ChatCompletions => "messages",
     };
-    json!({ "model": model, format.token_key(): 16,
-        messages_key: [{ "role": "user", "content": "Reply with OK." }] })
+    let mut ping = json!({ "model": model, format.token_key(): 16,
+        messages_key: [{ "role": "user", "content": "Reply with OK." }] });
+    if endpoint.private {
+        privacy::protect(&endpoint.url, &mut ping);
+    }
+    ping
 }
 
 /// `chosen`, then the others.
@@ -348,13 +431,18 @@ fn in_order<'a>(chosen: &'a str, others: &[&'a str]) -> Vec<&'a str> {
 }
 
 /// Asks for the rest of a reply that broke off after `said`.
-pub fn ask_to_continue(payload: &mut Value, format: ApiFormat, said: &ChatEntry) {
+pub fn ask_to_continue(
+    payload: &mut Value,
+    format: ApiFormat,
+    said: &ChatEntry,
+    character: Character,
+) {
     let key = match format {
         ApiFormat::Responses => "input",
         ApiFormat::ChatCompletions => "messages",
     };
     if let Some(messages) = payload[key].as_array_mut() {
-        messages.push(json!({ "role": "assistant", "content": response_json(said) }));
+        messages.push(json!({ "role": "assistant", "content": response_json(said, character, Some(character)) }));
         messages.push(json!({ "role": "user", "content":
             "(The connection broke off in the middle of that reply. Carry on exactly where it \
              stopped, as if nothing had happened: the same JSON form, with only the \
@@ -366,9 +454,9 @@ pub fn ask_to_continue(payload: &mut Value, format: ApiFormat, said: &ChatEntry)
 pub fn schema_field(
     format: ApiFormat,
     character: Character,
-    visitor: Option<Character>,
+    guests: &[Character],
 ) -> (&'static str, Value) {
-    let mut reply = reply_format(character, visitor);
+    let mut reply = reply_format(character, guests);
     match format {
         ApiFormat::Responses => ("text", json!({ "format": reply })),
         ApiFormat::ChatCompletions => {
@@ -385,20 +473,21 @@ pub fn schema_field(
 /// The `text.format` that asks the API for a reply matching the prompt's JSON form
 /// ("structured outputs"). Servers and models that can't do this get the same request
 /// without it (see [`crate::ai::client`]); the prompt describes the form either way.
-pub fn reply_format(character: Character, visitor: Option<Character>) -> Value {
+pub fn reply_format(character: Character, guests: &[Character]) -> Value {
     let profile = character.profile();
     let mut expressions = profile.expression_names();
     let mut poses = profile.pose_names();
-    if let Some(visitor) = visitor {
+    for guest in guests {
         // Each name once: strict schemas refuse repeats.
         for (names, more) in [
-            (&mut expressions, visitor.profile().expression_names()),
-            (&mut poses, visitor.profile().pose_names()),
+            (&mut expressions, guest.profile().expression_names()),
+            (&mut poses, guest.profile().pose_names()),
         ] {
             let new: Vec<_> = more.into_iter().filter(|n| !names.contains(n)).collect();
             names.extend(new);
         }
     }
+    let outfits: Vec<&str> = character.outfits().iter().map(|outfit| outfit.key).collect();
     let mut interaction = json!({
         "type": "object",
         "properties": {
@@ -411,9 +500,10 @@ pub fn reply_format(character: Character, visitor: Option<Character>) -> Value {
         "required": ["saying", "expression", "pose", "new_x", "new_scale"],
         "additionalProperties": false,
     });
-    if let Some(visitor) = visitor {
-        interaction["properties"]["speaker"] =
-            json!({ "type": "string", "enum": [character.name(), visitor.name()] });
+    if !guests.is_empty() {
+        let speakers: Vec<&str> =
+            std::iter::once(&character).chain(guests).map(|c| c.name()).collect();
+        interaction["properties"]["speaker"] = json!({ "type": "string", "enum": speakers });
         if let Some(required) = interaction["required"].as_array_mut() {
             required.push("speaker".into());
         }
@@ -426,43 +516,71 @@ pub fn reply_format(character: Character, visitor: Option<Character>) -> Value {
             "type": "object",
             "properties": {
                 "interactions": { "type": "array", "items": interaction },
-                "style": { "type": "string", "enum": ["normal", "casual"] },
-                "actions": { "type": "array", "items": { "type": "string" } },
+                "style": { "type": "string", "enum": outfits },
+                "user_replies": { "type": "array", "items": { "type": "string" },
+                    "description": "What the user could answer, in the user's own words" },
                 "remember": { "type": "array", "items": { "type": "string" } },
                 "forget": { "type": "array", "items": { "type": "integer" } },
             },
-            "required": ["interactions", "style", "actions", "remember", "forget"],
+            "required": ["interactions", "style", "user_replies", "remember", "forget"],
             "additionalProperties": false,
         },
     })
 }
 
-/// Re-creates the JSON the model originally produced, so past replies look like its own.
-fn response_json(entry: &ChatEntry) -> String {
+/// A timestamp of the history (UTC) as the user's clock showed it.
+fn clock(timestamp: &str) -> String {
+    crate::util::local_time(timestamp).map_or_else(|| timestamp.into(), |time| time.to_string())
+}
+
+/// Re-creates the JSON the model originally produced, so past replies look like its own. The
+/// user's answers are left out: models repeat old ones instead of thinking of new ones. With
+/// `host`, what others said gets its `speaker` back.
+fn response_json(entry: &ChatEntry, character: Character, host: Option<Character>) -> String {
     let ChatEntry::CharacterResponse {
         sayings,
         expression,
         pose,
         style,
-        actions,
         ..
     } = entry
     else {
         return String::new();
     };
+    let sayings: Vec<String> =
+        sayings.iter().flat_map(|saying| tidy_saying(saying, character)).collect();
+    let guest = |saying: &str| {
+        let (name, said) = saying.split_once(" says: ")?;
+        let guest = Character::ALL.into_iter().find(|c| c.name() == name)?;
+        Some((guest, said.to_string()))
+    };
+    let host = host.filter(|_| sayings.iter().any(|saying| guest(saying).is_some()));
     let interactions: Vec<Value> = sayings
         .iter()
         .map(|saying| {
-            json!({
+            if let (Some(_), Some((guest, said))) = (host, guest(saying)) {
+                // Her looks aren't kept.
+                return json!({ "saying": said, "expression": "neutral", "pose": "neutral",
+                    "new_x": -1, "new_scale": -1, "speaker": guest.name() });
+            }
+            let mut item = json!({
                 "saying": saying,
                 "expression": expression,
                 "pose": pose,
                 "new_x": -1,
                 "new_scale": -1,
-            })
+            });
+            if let Some(host) = host {
+                item["speaker"] = host.name().into();
+            }
+            item
         })
         .collect();
-    json!({ "interactions": interactions, "style": style, "actions": actions }).to_string()
+    let mut reply = json!({ "interactions": interactions });
+    if !style.is_empty() {
+        reply["style"] = style.as_str().into();
+    }
+    reply.to_string()
 }
 
 #[cfg(test)]
@@ -478,12 +596,14 @@ mod tests {
             model: "m".into(),
             max_tokens: 0,
             history_size,
-            history_chars: HISTORY_CHARS,
             format: ApiFormat::Responses,
             openrouter: false,
             memories: Vec::new(),
             first_memory: 0,
             visitor: None,
+            group: Vec::new(),
+            recalled: Vec::new(),
+            note: String::new(),
         }
     }
 
@@ -500,7 +620,7 @@ mod tests {
         assert_eq!(payload["max_tokens"], 100);
         assert_eq!(payload["reasoning"]["effort"], "low");
 
-        let (key, value) = schema_field(ApiFormat::ChatCompletions, Character::Monika, None);
+        let (key, value) = schema_field(ApiFormat::ChatCompletions, Character::Monika, &[]);
         assert_eq!(key, "response_format");
         assert_eq!(value["json_schema"]["name"], "character_reply");
         assert!(value["json_schema"]["schema"]["properties"]["interactions"].is_object());
@@ -513,7 +633,7 @@ mod tests {
             ..Config::default()
         };
         let models = |config: &Config| -> Vec<String> {
-            let routes = routes(config, None, &[], &[], &user(1));
+            let routes = routes(config, None, "", &[], &[], &user(1));
             for (endpoint, payload) in &routes {
                 // Each key only ever goes to its own service, with its own fields.
                 let (key, direct) = match endpoint.url.as_str() {
@@ -528,22 +648,35 @@ mod tests {
             let model = |(_, p): &(Endpoint, Value)| p["model"].as_str().unwrap().to_string();
             routes.iter().map(model).collect()
         };
-        let spares = [FREE_SPARE, FREE_ROUTER].as_slice();
+        config.private_mode = false;
+        assert_eq!(models(&config), [&FREE_CHAT, &[FREE_SPARE, FREE_ROUTER][..]].concat());
+        config.private_mode = true;
+        let spares = [FREE_SPARE, FREE_PRIVATE, FREE_ROUTER].as_slice();
         assert_eq!(models(&config), [&FREE_CHAT, spares].concat());
 
-        // Gemini backs up the free models.
+        // Gemini backs up the chat.
         config.gemini_key = "g".into();
-        assert_eq!(models(&config), [&FREE_CHAT, GEMINI_MODELS.as_slice(), spares].concat());
+        let [best, second, roomy] = GEMINI_MODELS;
+        assert_eq!(models(&config), [&FREE_CHAT, &[roomy, best, second][..], spares].concat());
 
         // Groq is behind Gemini, with a small prompt.
         config.groq_key = "q".into();
         assert_eq!(models(&config)[5], GROQ_MODEL);
         let facts: Vec<String> = (1..=30).map(|i| format!("Fact {i}.")).collect();
-        let routes = routes(&config, None, &facts, &[], &user(1));
-        assert_eq!(routes[5].1["max_tokens"], GROQ_MAX_TOKENS);
-        let system = routes[5].1["messages"][0]["content"].as_str().unwrap();
+        let groq = &routes(&config, None, "", &facts, &[], &user(1))[5].1;
+        assert_eq!(groq["max_tokens"], GROQ_MAX_TOKENS);
+        let system = groq["messages"][0]["content"].as_str().unwrap();
         assert!(system.contains("\n30. Fact 30.") && system.contains("\n11. Fact 11."));
         assert!(!system.contains("Fact 10."));
+
+        // So does Google's spare, which has room for little more.
+        config.message_history_size = 200;
+        let long: Vec<_> = (0..200).map(user).collect();
+        let size = |i: usize| {
+            routes(&config, None, "", &[], &long, &user(1))[i].1.to_string().len()
+        };
+        assert_eq!(models(&config)[6], FREE_SPARE);
+        assert!(size(6) < size(0));
 
         // Another free model goes first; a paid one was chosen on purpose and stands alone.
         config.model = "x/y:free".into();
@@ -569,6 +702,19 @@ mod tests {
     }
 
     #[test]
+    fn she_knows_what_time_it_is_for_the_user() {
+        let at = |timestamp: &str| ChatEntry::UserAction { timestamp: timestamp.into(), action: "Hi".into() };
+        let utc = "2026-12-27 13:02:59";
+        let here = crate::util::local_time(utc).unwrap();
+        let payload = ctx(4).build_payload(&[at(utc)], &at(utc));
+        let stamp = here.format("[%Y-%m-%d %H:%M:%S] Hi").to_string();
+        assert_eq!(payload["input"][1]["content"], stamp);
+        let now = payload["input"][2]["content"].as_str().unwrap();
+        assert!(now.starts_with(&stamp));
+        assert!(now.contains(&here.format("clock says it is %A %-d %B 2026, %H:%M, ").to_string()));
+    }
+
+    #[test]
     fn splits_history_into_summary_and_turns() {
         let history: Vec<_> = (0..10).map(user).collect();
         let payload = ctx(8).build_payload(&history, &user(99));
@@ -578,7 +724,8 @@ mod tests {
         let system = input[0]["content"].as_str().unwrap();
         assert!(system.contains("[t] a2\n[t] a3\n"));
         assert!(!system.contains("a1\n"));
-        assert_eq!(input[7]["content"], "[t] a99");
+        assert_eq!(input[6]["content"], "[t] a9");
+        assert!(input[7]["content"].as_str().unwrap().starts_with("[t] a99\n(\"user_replies\""));
         assert!(payload.get("max_output_tokens").is_none());
     }
 
@@ -601,15 +748,11 @@ mod tests {
         let text = ctx(10_000).build_payload(&history, &user(999)).to_string();
         assert!(text.len() < HISTORY_CHARS + 20_000);
         assert!(!text.contains(" a59 ") && text.contains(" a99 "));
-        // Paid and local models get less.
-        let paid = Config { model: "openai/gpt".into(), ..Config::default() };
-        let text = RequestContext::from_config(&paid).build_payload(&history, &user(999));
-        assert!(text.to_string().len() < MODEST_HISTORY_CHARS + 20_000);
     }
 
     #[test]
     fn reply_format_lists_the_characters_names() {
-        let format = reply_format(Character::Monika, None);
+        let format = reply_format(Character::Monika, &[]);
         let item = &format["schema"]["properties"]["interactions"]["items"]["properties"];
         let expressions = item["expression"]["enum"].as_array().unwrap();
         assert!(expressions.contains(&json!("joyful")));
@@ -631,6 +774,38 @@ mod tests {
         assert_eq!(expressions.iter().filter(|e| **e == "smile").count(), 1);
         let system = payload["input"][0]["content"].as_str().unwrap();
         assert!(system.contains("Natsuki expressions: ["));
+    }
+
+    #[test]
+    fn a_group_chat_has_every_speaker() {
+        let mut c = ctx(4);
+        c.group = vec![Character::Yuri, Character::Sayori];
+        let past = ChatEntry::CharacterResponse {
+            timestamp: "t".into(),
+            sayings: vec!["\"Hi!\"".into(), "Yuri says: \"H-hello.\"".into()],
+            expression: "joyful".into(),
+            pose: "neutral".into(),
+            style: "normal".into(),
+            actions: vec!["Tease him".into()],
+        };
+        let payload = c.build_payload(std::slice::from_ref(&past), &user(1));
+        let item = &payload["text"]["format"]["schema"]["properties"]["interactions"]["items"];
+        assert_eq!(item["properties"]["speaker"]["enum"], json!(["Monika", "Yuri", "Sayori"]));
+        let system = payload["input"][0]["content"].as_str().unwrap();
+        assert!(system.contains("Yuri and Sayori from the club"));
+        assert!(system.contains("\nSayori poses: ["));
+
+        let said: Value = payload["input"][1]["content"].as_str().unwrap().parse().unwrap();
+        assert_eq!(said["interactions"][0]["speaker"], "Monika");
+        assert_eq!(said["interactions"][1]["speaker"], "Yuri");
+        assert_eq!(said["interactions"][1]["saying"], "\"H-hello.\"");
+        assert!(said.get("actions").is_none(), "old choices would be copied");
+
+        // On her own again: nobody else is offered as a speaker.
+        c.group.clear();
+        let payload = c.build_payload(&[past], &user(1));
+        assert!(payload.get("text").is_none());
+        assert!(!payload["input"][1]["content"].as_str().unwrap().contains("speaker"));
     }
 
     #[test]

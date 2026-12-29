@@ -1,7 +1,6 @@
 //! First-run setup, the disclaimer and the background update check.
 
 use super::input::InputField;
-use super::scene::Look;
 use super::{Controller, Menu, PopupKind, ShellCommand};
 use crate::character::Character;
 use crate::services;
@@ -93,7 +92,7 @@ impl Controller {
         self.in_disclaimer = true;
         self.menu = Menu::Setup;
         self.dialogue.set_speed(30.0);
-        self.look = Look::new(Character::Monika);
+        self.look = self.dressed(Character::Monika);
         self.stage.place_center_large();
         self.play_script(story::disclaimer());
     }
@@ -139,7 +138,7 @@ impl Controller {
             CheckResult::UpToDate => {
                 if self.update_check_manual {
                     self.show_message(&format!(
-                        "DDLC Desktop is up to date (version {}).",
+                        "DDLC AfterDesk is up to date (version {}).",
                         crate::VERSION
                     ));
                 }

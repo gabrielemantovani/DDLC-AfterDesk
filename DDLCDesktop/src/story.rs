@@ -16,8 +16,6 @@ pub struct Line {
     pub new_x: Option<i32>,
     /// Size on a 1 – 10 scale. `None` = don't resize.
     pub new_scale: Option<i32>,
-    /// After this line, offer to open the Discord server in the browser.
-    pub offer_discord: bool,
     /// The visiting club member who says it; `None` for the character herself.
     pub speaker: Option<Character>,
 }
@@ -31,15 +29,8 @@ impl Line {
             pose_right: right.into(),
             new_x: None,
             new_scale: None,
-            offer_discord: false,
             speaker: None,
         }
-    }
-
-    /// Marks the line as one after which the Discord server is offered.
-    pub fn offering_discord(mut self) -> Self {
-        self.offer_discord = true;
-        self
     }
 }
 
@@ -91,13 +82,13 @@ pub fn offline(character: Character) -> Line {
 /// fan works: not affiliated, finish the original first, and where to get it.
 const DISCLAIMER: [(&str, &str, &str, &str); 2] = [
     (
-        "Disclaimer: DDLC Desktop is a fan-made project. It is not affiliated with or endorsed by Team Salvato or Doki Doki Literature Club.",
+        "Disclaimer: DDLC AfterDesk is a fan-made project. It is not affiliated with or endorsed by Team Salvato or Doki Doki Literature Club.",
         "c",
         "1",
         "1",
     ),
     (
-        "This mod may contain spoilers, please play and finish Doki Doki Literature Club before using DDLC Desktop. You can download it for free at ddlc.moe.",
+        "This mod may contain spoilers, please play and finish Doki Doki Literature Club before using DDLC AfterDesk. You can download it for free at ddlc.moe.",
         "d",
         "1",
         "1",
@@ -192,15 +183,6 @@ pub fn firstrun_part4() -> Vec<Line> {
             "2",
         ),
     ]);
-    script.push(
-        Line::new(
-            "\"If you have any problems, you can join the Discord server for support.\"",
-            "e",
-            "1",
-            "1",
-        )
-        .offering_discord(),
-    );
     script.extend(lines(&[
         (
             "\"You can also change more settings in the app.\"",
@@ -228,13 +210,6 @@ pub fn error(user_name: &str, message: &str) -> Vec<Line> {
             "1",
         ),
         Line::new(format!("\"It says: '{message}'\""), "h", "1", "1"),
-        Line::new(
-            "\"If you need any help don't forget to join the discord server!\"",
-            "e",
-            "2",
-            "2",
-        )
-        .offering_discord(),
         Line::new("The application will now reset.", "a", "1", "1"),
     ]
 }

@@ -72,3 +72,23 @@ pub fn random_below(n: u64) -> u64 {
 pub fn timestamp_now() -> String {
     chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string()
 }
+
+/// What the user's clock showed at a [`timestamp_now`].
+pub fn local_time(timestamp: &str) -> Option<chrono::NaiveDateTime> {
+    let time = chrono::NaiveDateTime::parse_from_str(timestamp, "%Y-%m-%d %H:%M:%S").ok()?;
+    Some(time.and_utc().with_timezone(&chrono::Local).naive_local())
+}
+
+/// The day `time` belongs to for somebody who is still up after midnight.
+pub fn waking_day(time: chrono::NaiveDateTime) -> chrono::NaiveDate {
+    (time - chrono::TimeDelta::hours(5)).date()
+}
+
+pub fn part_of_day(time: chrono::NaiveDateTime) -> &'static str {
+    match chrono::Timelike::hour(&time) {
+        0..5 => "the middle of the night",
+        5..12 => "morning",
+        12..18 => "afternoon",
+        _ => "evening",
+    }
+}

@@ -126,7 +126,7 @@ fn push(client: &mut Option<DiscordIpcClient>, state: &PresenceState) -> bool {
         &state.status
     };
     let activity = Activity::new()
-        .name("DDLC Desktop")
+        .name("DDLC AfterDesk")
         .state(status)
         .activity_type(ActivityType::Playing)
         .assets(Assets::new().large_image("generic"))

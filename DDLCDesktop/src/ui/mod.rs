@@ -4,7 +4,9 @@
 pub mod layout;
 mod sprites;
 
-use crate::controller::{ButtonAction, Controller, Look};
+use crate::controller::life::Figure;
+use crate::controller::{ButtonAction, Controller};
+use crate::games::Shape;
 use crate::render::TextEngine;
 use crate::render::{
     Align, DrawItem, Frame, Placement, Rgba, SpriteItem, TextItem, TextMarks, font_px,
@@ -22,6 +24,8 @@ mod colors {
     pub const DIALOGUE_OUTLINE: Rgba = Rgba::new(0.314, 0.184, 0.247, 1.0);
     pub const POPUP_OPTION_OUTLINE: Rgba = Rgba::new(0.733, 0.333, 0.6, 1.0);
     pub const POPUP_OPTION_OUTLINE_HOVER: Rgba = Rgba::new(1.0, 0.666, 0.8, 1.0);
+    pub const LOG_PAPER: Rgba = Rgba::new(1.0, 0.94, 0.97, 0.97);
+    pub const LOG_BORDER: Rgba = Rgba::new(1.0, 0.74, 0.88, 1.0);
     /// DDLC's choice button text: `#000`, `#fa9` when hovered.
     pub const CHOICE_TEXT: Rgba = Rgba::new(0.0, 0.0, 0.0, 1.0);
     pub const CHOICE_TEXT_HOVER: Rgba = Rgba::new(1.0, 0.666, 0.6, 1.0);
@@ -37,6 +41,8 @@ pub enum Hit {
     /// Option `n` (0-based) of the open choice menu.
     Choice(usize),
     PopupOption(usize),
+    /// A place on the board of a game.
+    Spot(usize),
     /// An arrow of a button row that scrolls: one button to the left (-1) or right (1).
     ScrollButtons(isize),
 }
@@ -143,6 +149,80 @@ fn text_item(text: &str, b: &LabelBox, font_size: f32, color: Rgba) -> TextItem 
     }
 }
 
+/// Draws the board of a game.
+fn draw_board(
+    shapes: Vec<Shape>,
+    size: u32,
+    outline_scale: f32,
+    text: &mut TextEngine,
+    sprites: &SpriteResolver,
+    overlay: &mut Vec<DrawItem>,
+) {
+    let s = size as f32;
+    for shape in shapes {
+        overlay.push(match shape {
+            Shape::Rect { area: a, color } => {
+                DrawItem::Fill((a.left, a.top, a.right - a.left, a.bottom - a.top), color)
+            }
+            Shape::Image { path, area: a } => DrawItem::Sprite(SpriteItem::new(
+                sprites.asset(path),
+                Placement::Stretch { x: a.left, y: a.top, w: a.right - a.left, h: a.bottom - a.top },
+            )),
+            Shape::Text { text: label, .. } if label.is_empty() => continue,
+            Shape::Text { text: label, center, size: font_size, color, outline } => {
+                let (w, h) = text.measure(&label, font_px(size, font_size));
+                DrawItem::Text(TextItem {
+                    text: label,
+                    center,
+                    size: (w / s + 0.01, h / s),
+                    font_size,
+                    align: Align::Center,
+                    color,
+                    outline: outline.map(|c| (c, DIALOGUE_OUTLINE * outline_scale)),
+                    marks: None,
+                })
+            }
+        });
+    }
+}
+
+/// Draws the end of `lines` on a page over the character, the last one at the bottom.
+fn draw_log(lines: &[String], size: u32, text: &mut TextEngine, overlay: &mut Vec<DrawItem>) {
+    let s = size as f32;
+    let (x, y, w, h) = LOG_PAGE;
+    overlay.push(DrawItem::Fill((x - 0.006, y - 0.006, w + 0.012, h + 0.012), colors::LOG_BORDER));
+    overlay.push(DrawItem::Fill(LOG_PAGE, colors::LOG_PAPER));
+    let width = w - LOG_PAD * 2.0;
+    let mut bottom = y + h - LOG_PAD;
+    let first = overlay.len();
+    let mut all_fit = true;
+    for line in lines.iter().rev() {
+        let line_h = text.measure_wrapped(line, font_px(size, LOG_FONT), Some(width * s)).1 / s;
+        if bottom - line_h < y + LOG_PAD {
+            all_fit = false;
+            break;
+        }
+        overlay.push(DrawItem::Text(TextItem {
+            text: line.clone(),
+            center: (x + w / 2.0, bottom - line_h / 2.0),
+            size: (width, line_h),
+            font_size: LOG_FONT,
+            align: if line.starts_with('~') { Align::Center } else { Align::Left },
+            color: colors::DIALOGUE_OUTLINE,
+            outline: None,
+            marks: None,
+        }));
+        bottom -= line_h + LOG_GAP;
+    }
+    // The beginning of it all starts at the top.
+    let spare = bottom + LOG_GAP - (y + LOG_PAD);
+    for item in overlay[first..].iter_mut().filter(|_| all_fit) {
+        if let DrawItem::Text(line) = item {
+            line.center.1 -= spare;
+        }
+    }
+}
+
 pub fn build_frame(controller: &Controller, ctx: FrameContext<'_>) -> (Frame, HitMap) {
     let stage = controller.stage();
     let size = stage.size.max(1);
@@ -160,31 +240,57 @@ pub fn build_frame(controller: &Controller, ctx: FrameContext<'_>) -> (Frame, Hi
     } else {
         1.0
     };
-    let mut person = |look: &Look, x: f32, brightness: f32| {
+    let mut person = |figure: &Figure, brightness: f32| {
         // One image, like the game's sprites: both body halves and the head, stacked at
         // full size, then scaled.
-        let mut layers = ctx.sprites.character(look).layers;
-        SpriteItem::new(layers.remove(0).0, Placement::FitWidth { x, y: 0.0 })
-            .with_layers(layers)
-            .with_brightness(brightness)
-    };
-    let mut base = match controller.visitor() {
-        None => vec![person(controller.look(), 0.0, brightness)],
-        // Side by side, with the one who listens a little darker and behind the other.
-        Some((visitor, visitor_speaks)) => {
-            let light = |speaks: bool| if speaks { brightness } else { brightness * LISTENER_BRIGHTNESS };
-            let host = person(controller.look(), -VISIT_OFFSET, light(!visitor_speaks));
-            let guest = person(visitor, VISIT_OFFSET, light(visitor_speaks));
-            if visitor_speaks { vec![host, guest] } else { vec![guest, host] }
+        let sprites::CharacterSprites { mut layers, lids } = ctx.sprites.character(figure.look);
+        let before = figure.before.map(|(look, share)| (ctx.sprites.character(look).layers, share));
+        let mut item =
+            SpriteItem::new(layers.remove(0).0, Placement::FitWidth { x: figure.x, y: 0.0 })
+                .with_layers(layers)
+                .with_brightness(brightness);
+        item.lids = lids.filter(|_| figure.lids > 0);
+        if let Some(lids) = &mut item.lids {
+            lids.down = figure.lids;
         }
+        item.previous = before;
+        item.nudge = figure.nudge;
+        item.smear = figure.smear;
+        item
     };
-    base.push(SpriteItem::new(
+    // Side by side, with those who listen a little darker and behind the one who talks.
+    let people = controller.figures();
+    let alone = people.len() == 1;
+    let mut placed: Vec<(bool, Figure)> = people
+        .into_iter()
+        .map(|figure| (alone || controller.has_the_word(figure.look.character), figure))
+        .collect();
+    placed.sort_by_key(|(speaks, ..)| *speaks);
+    let mut base: Vec<SpriteItem> = placed
+        .into_iter()
+        .map(|(speaks, figure)| {
+            person(&figure, if speaks { brightness } else { brightness * LISTENER_BRIGHTNESS })
+        })
+        .collect();
+    let textbox = SpriteItem::new(
         ctx.sprites.textbox(),
         Placement::FitWidth {
             x: 0.0,
             y: TEXTBOX_Y,
         },
-    ));
+    );
+    if controller.board().is_some() {
+        draw_board(controller.board_shapes(), size, outline_scale, ctx.text, ctx.sprites, &mut overlay);
+        overlay.push(DrawItem::Sprite(textbox));
+        if popup.is_none() {
+            hits.regions.extend(controller.board_spots().into_iter().map(|(area, i)| (area, Hit::Spot(i))));
+        }
+    } else {
+        base.push(textbox);
+    }
+    if let Some(lines) = controller.log() {
+        draw_log(lines, size, ctx.text, &mut overlay);
+    }
 
     // textbox buttons
     let buttons = controller.buttons();
@@ -250,7 +356,9 @@ pub fn build_frame(controller: &Controller, ctx: FrameContext<'_>) -> (Frame, Hi
             marks,
         })
     };
-    if let Some(field) = controller.edit_field() {
+    if let Some(aside) = controller.aside() {
+        overlay.push(dialogue_item(aside.visible().to_string(), None));
+    } else if let Some(field) = controller.edit_field() {
         let view = &field.view;
         // Long input scrolls: show the 3 lines around the caret that fit above the
         // textbox buttons, with "…" where text is hidden.
@@ -368,6 +476,7 @@ pub fn build_frame(controller: &Controller, ctx: FrameContext<'_>) -> (Frame, Hi
     (
         Frame {
             size,
+            margin: stage.margin,
             base,
             overlay,
         },

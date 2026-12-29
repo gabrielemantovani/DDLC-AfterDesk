@@ -14,7 +14,7 @@ use crate::version::Version;
 
 /// Where releases are published. GitHub redirects renamed repositories, so an old name
 /// keeps working too.
-pub const DEFAULT_REPO: &str = "swzldev/DDLCDesktop";
+pub const DEFAULT_REPO: &str = "gabrielemantovani/DDLCDesktop";
 
 const API_TIMEOUT: Duration = Duration::from_secs(30);
 

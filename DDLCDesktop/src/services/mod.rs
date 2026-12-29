@@ -2,14 +2,10 @@
 
 pub mod autostart;
 pub mod music;
+pub mod now_playing;
 pub mod presence;
 pub mod sound;
 pub mod updater;
-
-/// The DDLC Desktop Discord server. Change the invite here only: the app, its scripted
-/// stories and the settings button all use this. The installer has its own copy
-/// (Installer/FinishedPage.cs) and the README links it too.
-pub const DISCORD_INVITE: &str = "https://discord.gg/ffYpaKHXyq";
 
 /// Opens a URL in the user's browser.
 pub fn open_url(url: &str) -> std::io::Result<()> {

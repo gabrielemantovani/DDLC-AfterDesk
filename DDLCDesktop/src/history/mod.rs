@@ -5,10 +5,14 @@
 //! for SQLite) without touching the conversation logic.
 
 mod json;
+mod keepsakes;
 mod memory;
+mod recall;
 
 pub use json::JsonHistoryRepository;
+pub use keepsakes::{Away, Keepsakes, Rivalry};
 pub use memory::MemoryStore;
+pub use recall::{recall, said_by_user};
 
 use crate::character::Character;
 
@@ -33,6 +37,35 @@ impl ChatEntry {
             timestamp: crate::util::timestamp_now(),
             action: action.into(),
         }
+    }
+
+    /// The same moment as `listener` remembers it, who was there too. In `teller`'s own
+    /// history her lines are plain and everybody else's start with who says them.
+    pub fn as_heard_by(&self, listener: Character, teller: Character) -> Self {
+        let mut entry = self.clone();
+        match &mut entry {
+            ChatEntry::UserAction { action, .. } => {
+                *action = format!("(Together with {teller}) {action}");
+            }
+            ChatEntry::CharacterResponse { sayings, expression, pose, style, actions, .. } => {
+                for saying in sayings {
+                    let own = format!("{listener} says: ");
+                    let named = Character::ALL
+                        .iter()
+                        .any(|c| saying.starts_with(&format!("{c} says: ")));
+                    if let Some(said) = saying.strip_prefix(&own) {
+                        *saying = said.to_string();
+                    } else if !named {
+                        *saying = format!("{teller} says: {saying}");
+                    }
+                }
+                *expression = "neutral".into();
+                *pose = "neutral".into();
+                style.clear(); // It is what the teller wore.
+                actions.clear();
+            }
+        }
+        entry
     }
 }
 

@@ -49,7 +49,7 @@ pub fn run_elevated(args: &[OsString]) -> Result<u32> {
     if unsafe { ShellExecuteExW(&mut info) } == 0 {
         let err = io::Error::last_os_error();
         if err.raw_os_error() == Some(ERROR_CANCELLED as i32) {
-            bail!("Administrator permission was refused, so DDLCDesktop couldn't be updated.");
+            bail!("Administrator permission was refused, so DDLC AfterDesk couldn't be updated.");
         }
         return Err(err).context("Couldn't restart the updater as administrator");
     }

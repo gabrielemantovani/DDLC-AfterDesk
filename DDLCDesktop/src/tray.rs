@@ -55,7 +55,7 @@ pub fn create(proxy: EventLoopProxy<AppEvent>) -> anyhow::Result<TrayIcon> {
 
     Ok(TrayIconBuilder::new()
         .with_menu(Box::new(menu))
-        .with_tooltip("DDLC Desktop")
+        .with_tooltip("DDLC AfterDesk")
         .with_icon(load_icon()?)
         .build()?)
 }

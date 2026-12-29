@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds a full DDLC Desktop release: the app, the updater, the uninstaller, the release
+    Builds a full DDLC AfterDesk release: the app, the updater, the uninstaller, the release
     zip and the offline installer.
 
 .DESCRIPTION
@@ -108,7 +108,7 @@ $zip = Join-Path $pkgDir "$name.zip"
 $payload = Join-Path $repo "Installer\Resources\Private\DDLCDesktop.zip"
 $installerOut = Join-Path $installerDir "DDLCDesktop-OfflineInstaller-v$version-win-x64.exe"
 
-Write-Host "Building DDLC Desktop $version"
+Write-Host "Building DDLC AfterDesk $version"
 
 if (Test-Path $stage) {
     Remove-Item $stage -Recurse -Force

@@ -56,8 +56,8 @@ namespace Uninstaller
         /// (DDLCDesktop's secrets.rs: user "api_key", service "DDLCDesktop").
         /// </summary>
         private const string API_KEY_CREDENTIAL = "api_key.DDLCDesktop";
-        /// <summary>Keys of the backup services, if they were set.</summary>
-        private const string GEMINI_KEY_CREDENTIAL = "gemini_key.DDLCDesktop";
+        /// <summary>The Gemini backup key, if one was set.</summary>
+        private const string VISION_KEY_CREDENTIAL = "vision_key.DDLCDesktop";
         private const string GROQ_KEY_CREDENTIAL = "groq_key.DDLCDesktop";
         private const int CRED_TYPE_GENERIC = 1;
 
@@ -73,7 +73,7 @@ namespace Uninstaller
         private static bool HasSavedApiKey()
         {
             if (!CredRead(API_KEY_CREDENTIAL, CRED_TYPE_GENERIC, 0, out IntPtr credential)
-                && !CredRead(GEMINI_KEY_CREDENTIAL, CRED_TYPE_GENERIC, 0, out credential)
+                && !CredRead(VISION_KEY_CREDENTIAL, CRED_TYPE_GENERIC, 0, out credential)
                 && !CredRead(GROQ_KEY_CREDENTIAL, CRED_TYPE_GENERIC, 0, out credential))
             {
                 return false;
@@ -86,7 +86,7 @@ namespace Uninstaller
         {
             // Fails harmlessly if there is no saved key.
             CredDelete(API_KEY_CREDENTIAL, CRED_TYPE_GENERIC, 0);
-            CredDelete(GEMINI_KEY_CREDENTIAL, CRED_TYPE_GENERIC, 0);
+            CredDelete(VISION_KEY_CREDENTIAL, CRED_TYPE_GENERIC, 0);
             CredDelete(GROQ_KEY_CREDENTIAL, CRED_TYPE_GENERIC, 0);
         }
 
@@ -98,9 +98,13 @@ namespace Uninstaller
 
         private static void CleanShortcuts()
         {
-            string desktopEntry = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "DDLC Desktop.lnk");
-            if (File.Exists(desktopEntry))
-                File.Delete(desktopEntry);
+            // The second name is from before the rename.
+            foreach (string name in (string[])["DDLC AfterDesk.lnk", "DDLC Desktop.lnk"])
+            {
+                string desktopEntry = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), name);
+                if (File.Exists(desktopEntry))
+                    File.Delete(desktopEntry);
+            }
 
             // The installer's Start Menu folder (Start Menu\Programs\DDLCDesktop), and the one
             // older uninstallers looked for.

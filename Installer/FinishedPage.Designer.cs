@@ -30,7 +30,6 @@
         {
             label1 = new Label();
             panel1 = new Panel();
-            linkLabel1 = new LinkLabel();
             startDDLCDesktop = new CheckBox();
             panel1.SuspendLayout();
             SuspendLayout();
@@ -41,11 +40,10 @@
             label1.Name = "label1";
             label1.Size = new Size(341, 19);
             label1.TabIndex = 0;
-            label1.Text = "If you have any problems, feel free to join the discord server.\r\n\r\n";
+            label1.Text = "If you have any problems, open an issue on the GitHub page.\r\n\r\n";
             // 
             // panel1
             // 
-            panel1.Controls.Add(linkLabel1);
             panel1.Controls.Add(startDDLCDesktop);
             panel1.Controls.Add(label1);
             panel1.Dock = DockStyle.Fill;
@@ -53,16 +51,6 @@
             panel1.Name = "panel1";
             panel1.Size = new Size(432, 243);
             panel1.TabIndex = 1;
-            // 
-            // linkLabel1
-            // 
-            linkLabel1.AutoSize = true;
-            linkLabel1.Location = new Point(13, 35);
-            linkLabel1.Name = "linkLabel1";
-            linkLabel1.Size = new Size(125, 15);
-            linkLabel1.TabIndex = 6;
-            linkLabel1.TabStop = true;
-            linkLabel1.Text = "discord.gg/ffYpaKHXyq";
             // 
             // startDDLCDesktop
             // 
@@ -73,7 +61,7 @@
             startDDLCDesktop.Name = "startDDLCDesktop";
             startDDLCDesktop.Size = new Size(126, 19);
             startDDLCDesktop.TabIndex = 5;
-            startDDLCDesktop.Text = "Start DDLCDesktop";
+            startDDLCDesktop.Text = "Start DDLC AfterDesk";
             startDDLCDesktop.UseVisualStyleBackColor = true;
             // 
             // FinishedPage
@@ -92,7 +80,6 @@
 
         private Label label1;
         private Panel panel1;
-        private LinkLabel linkLabel1;
         private CheckBox startDDLCDesktop;
     }
 }

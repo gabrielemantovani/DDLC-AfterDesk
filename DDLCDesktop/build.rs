@@ -7,8 +7,8 @@ fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
         let mut res = winresource::WindowsResource::new();
         res.set_icon("res/app-icon.ico");
-        res.set("ProductName", "DDLC Desktop");
-        res.set("FileDescription", "DDLC Desktop");
+        res.set("ProductName", "DDLC AfterDesk");
+        res.set("FileDescription", "DDLC AfterDesk");
         if let Err(e) = res.compile() {
             // Not fatal: the app works fine without an embedded icon.
             println!("cargo:warning=failed to embed Windows resources: {e}");

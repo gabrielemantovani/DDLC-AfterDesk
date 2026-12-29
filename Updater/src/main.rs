@@ -78,6 +78,6 @@ fn relaunch(install: &Install, args: &[&str]) {
         return;
     }
     if let Err(e) = install.launch_app(args) {
-        eprintln!("Couldn't start DDLCDesktop: {e}");
+        eprintln!("Couldn't start DDLC AfterDesk: {e}");
     }
 }

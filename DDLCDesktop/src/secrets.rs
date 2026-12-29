@@ -4,10 +4,11 @@
 use anyhow::{Result, anyhow};
 
 /// The credentials' names. On Windows the store names them `api_key.DDLCDesktop`,
-/// `gemini_key.DDLCDesktop` and so on; the uninstaller deletes them under those names.
+/// `vision_key.DDLCDesktop` and so on; the uninstaller deletes them under those names.
 const SERVICE: &str = "DDLCDesktop";
 pub const API_KEY: &str = "api_key";
-pub const GEMINI_KEY: &str = "gemini_key";
+// The stored name predates this constant: changing it would lose saved keys.
+pub const GEMINI_KEY: &str = "vision_key";
 pub const GROQ_KEY: &str = "groq_key";
 
 /// Somewhere to keep one secret.
@@ -17,6 +18,37 @@ pub trait SecretStore {
     fn set(&self, value: &str) -> Result<()>;
     /// Removes the secret. Not an error if there is none.
     fn delete(&self) -> Result<()>;
+}
+
+/// Where the credential called `name` is kept. An `isolated` copy of the app (see
+/// [`crate::paths::is_isolated`]) forgets it when it closes, and never sees the real one.
+pub fn store(name: &str, isolated: bool) -> Box<dyn SecretStore> {
+    if isolated { Box::new(InMemory::default()) } else { Box::new(Keyring::new(name)) }
+}
+
+#[derive(Default)]
+struct InMemory(std::sync::Mutex<Option<String>>);
+
+impl InMemory {
+    fn secret(&self) -> std::sync::MutexGuard<'_, Option<String>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+impl SecretStore for InMemory {
+    fn get(&self) -> Result<Option<String>> {
+        Ok(self.secret().clone())
+    }
+
+    fn set(&self, value: &str) -> Result<()> {
+        *self.secret() = Some(value.into());
+        Ok(())
+    }
+
+    fn delete(&self) -> Result<()> {
+        *self.secret() = None;
+        Ok(())
+    }
 }
 
 /// The OS credential store. Every call fails on platforms without one, which makes the
@@ -76,6 +108,25 @@ impl SecretStore for Keyring {
             Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(()),
             Err(e) => Err(e.into()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_isolated_copy_never_reaches_the_credential_store() {
+        const NAME: &str = "isolation_test";
+        let ours = store(NAME, true);
+        assert_eq!(ours.get().unwrap(), None);
+        ours.set("made up").unwrap();
+        assert_eq!(ours.get().unwrap().as_deref(), Some("made up"));
+        assert_eq!(store(NAME, true).get().unwrap(), None, "nor another copy");
+        #[cfg(windows)]
+        assert_eq!(Keyring::new(NAME).get().unwrap(), None);
+        ours.delete().unwrap();
+        assert_eq!(ours.get().unwrap(), None);
     }
 }
 

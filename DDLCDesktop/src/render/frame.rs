@@ -4,7 +4,8 @@
 //! it into pixels. Because frames are plain comparable data, the shell can skip rendering
 //! entirely when nothing changed (the original redrew at full frame rate forever).
 //!
-//! All positions and sizes are normalised to the (square) window size, as in the original.
+//! All positions and sizes are normalised to a square, as in the original. The window may be
+//! wider: what lies left or right of the square is then visible as well.
 
 use std::ops::Range;
 use std::path::PathBuf;
@@ -76,6 +77,41 @@ impl Borders {
 /// An image stacked on a sprite, and how far it is moved right and down.
 pub type Layer = (PathBuf, (i64, i64));
 
+/// Part of an image in its own pixels: left, top, right and bottom.
+pub type EyeBox = [u32; 4];
+
+/// A lid that is all the way down, in steps.
+pub const SHUT: u8 = 8;
+
+/// Parts of a pixel something can be drawn lower by.
+pub const FINE: u32 = 4;
+
+/// Three points of a line across an eye.
+pub type LidLine = [(f32, f32); 3];
+
+/// How the lid of one eye comes down.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LidPath {
+    /// The lower edge of her upper lashes with the eye open and shut.
+    pub open: LidLine,
+    pub shut: LidLine,
+}
+
+/// Closed eyes to lay over a sprite whose eyes are open, cut out of other faces of the same
+/// head.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Lids {
+    /// Faces with closed eyes, each with the parts to take from it, from the bottom up.
+    pub cuts: Vec<(PathBuf, &'static [EyeBox])>,
+    /// What she wears in front of her eyes.
+    pub glasses: Option<PathBuf>,
+    /// The face with open eyes and how its lids come down, one path for each part of the first
+    /// cut. Without it they are only ever shut.
+    pub open: Option<(PathBuf, &'static [LidPath])>,
+    /// How far they are down: 1 to [`SHUT`].
+    pub down: u8,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpriteItem {
     pub path: PathBuf,
@@ -86,6 +122,14 @@ pub struct SpriteItem {
     /// game builds its character sprites. Scaling the pieces one by one would leave thin
     /// see-through seams where they meet.
     pub layers: Vec<Layer>,
+    pub lids: Option<Lids>,
+    /// The layers of the look before this one, and how much of it is still to be seen.
+    pub previous: Option<(Vec<Layer>, f32)>,
+    /// Moved right and down by this many pixels.
+    pub nudge: (f32, f32),
+    /// Blurred to the left and right over this many pixels, for movement. From 1 up she can
+    /// stand between two pixels; at 0 she is drawn sharp, on a whole one.
+    pub smear: f32,
 }
 
 impl SpriteItem {
@@ -95,6 +139,10 @@ impl SpriteItem {
             placement,
             brightness: 1.0,
             layers: Vec::new(),
+            lids: None,
+            previous: None,
+            nudge: (0.0, 0.0),
+            smear: 0.0,
         }
     }
 
@@ -150,12 +198,16 @@ pub struct PixelRect {
 pub enum DrawItem {
     Sprite(SpriteItem),
     Text(TextItem),
+    /// A plain rectangle: left, top, width and height.
+    Fill((f32, f32, f32, f32), Rgba),
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Frame {
-    /// Window size in pixels.
+    /// Size of the square in pixels.
     pub size: u32,
+    /// How much of the window is on either side of it, in pixels.
+    pub margin: u32,
     /// Static layers (character + textbox). Cached by the renderer between frames.
     pub base: Vec<SpriteItem>,
     /// Everything drawn on top, in order.

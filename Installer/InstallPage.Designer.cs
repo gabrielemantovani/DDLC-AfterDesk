@@ -41,7 +41,7 @@
             label1.Name = "label1";
             label1.Size = new Size(341, 24);
             label1.TabIndex = 0;
-            label1.Text = "Please wait whilst DDLCDesktop is installed.\r\n";
+            label1.Text = "Please wait whilst DDLC AfterDesk is installed.\r\n";
             // 
             // panel1
             // 

@@ -159,7 +159,7 @@ impl Install {
         let start = Instant::now();
         while self.is_app_running() {
             if start.elapsed() > timeout {
-                bail!("DDLCDesktop is still running. Close it and try again.");
+                bail!("DDLC AfterDesk is still running. Close it and try again.");
             }
             thread::sleep(Duration::from_millis(250));
         }

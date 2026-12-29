@@ -12,13 +12,10 @@ namespace Installer
 {
     public partial class FinishedPage : UserControl, IWizardPage
     {
-        /// <summary>The DDLC Desktop Discord server (the app's DISCORD_INVITE in services/mod.rs).</summary>
-        private const string DiscordInvite = "https://discord.gg/ffYpaKHXyq";
-
         private InstallerContext ctx;
 
         public string Title => "Finished";
-        public string Description => "DDLCDesktop has successfully been installed onto your system.";
+        public string Description => "DDLC AfterDesk has successfully been installed onto your system.";
         public ButtonLayout ButtonLayout => ButtonLayout.Finish;
 
         public bool CanButtonRight() => true;
@@ -36,20 +33,6 @@ namespace Installer
         {
             this.ctx = ctx;
             InitializeComponent();
-            linkLabel1.Text = DiscordInvite.Replace("https://", "");
-            linkLabel1.LinkClicked += (_, _) => OpenDiscord();
-        }
-
-        private static void OpenDiscord()
-        {
-            try
-            {
-                Elevation.OpenUrlUnelevated(DiscordInvite);
-            }
-            catch (Exception)
-            {
-                MessageBox.Show($"Failed to open web browser. Please visit {DiscordInvite} manually.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
         }
 
         private void StartDDLCDesktop()
@@ -61,7 +44,7 @@ namespace Installer
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Failed to start DDLCDesktop: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Failed to start DDLC AfterDesk: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

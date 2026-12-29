@@ -1,4 +1,4 @@
-//! DDLC Desktop: an AI-driven DDLC character that lives on your desktop.
+//! DDLC AfterDesk: an AI-driven DDLC character that lives on your desktop.
 //!
 //! Module map:
 //! * [`app`]        – window + event loop shell
@@ -18,6 +18,7 @@ mod app;
 mod character;
 mod config;
 mod controller;
+mod games;
 mod history;
 mod keys;
 mod logging;
@@ -32,6 +33,7 @@ mod text_edit;
 mod tray;
 mod ui;
 mod util;
+mod words;
 
 /// This build's version: the crate version, unless `DDLC_BUILD_VERSION` was set when
 /// building (test release packages use it to look newer than the installed build).

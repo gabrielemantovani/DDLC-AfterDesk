@@ -22,7 +22,8 @@ use winit::window::Window;
 pub struct Geometry {
     pub x: i32,
     pub y: i32,
-    pub size: u32,
+    pub width: u32,
+    pub height: u32,
 }
 
 /// The usable part of a monitor (without the taskbar), in physical pixels.
@@ -45,6 +46,25 @@ pub fn work_area(window: Option<&Window>) -> Option<Area> {
     {
         let _ = window;
         None
+    }
+}
+
+/// Keeps the pointer inside `area` of the screen, or lets it go. Windows also lets it go
+/// whenever another window comes to the front.
+pub fn hold_pointer(window: &Window, area: Option<Area>) {
+    #[cfg(windows)]
+    {
+        let _ = window;
+        windows::hold_pointer(area);
+    }
+    #[cfg(not(windows))]
+    {
+        use winit::window::CursorGrabMode;
+        // shortcut: the whole window, not just `area`; nothing finer in winit.
+        let mode = if area.is_some() { CursorGrabMode::Confined } else { CursorGrabMode::None };
+        if let Err(e) = window.set_cursor_grab(mode) {
+            log::warn!("Couldn't hold the pointer: {e}");
+        }
     }
 }
 

@@ -20,6 +20,16 @@ pub const ROOT_ENV_VAR: &str = "DDLC_DESKTOP_ROOT";
 /// Environment variable that overrides the user data folder (handy for development).
 pub const DATA_ENV_VAR: &str = "DDLC_DESKTOP_DATA";
 
+/// Set for a copy that is being tried out next to the installed one (development only): it
+/// keeps API keys in memory instead of reading or writing the credential store, doesn't count
+/// as the same running app, and takes the user to be there. Use it with [`ROOT_ENV_VAR`] and
+/// [`DATA_ENV_VAR`]; the real per-user folder is never used.
+pub const ISOLATED_ENV_VAR: &str = "DDLC_DESKTOP_ISOLATED";
+
+pub fn is_isolated() -> bool {
+    std::env::var_os(ISOLATED_ENV_VAR).is_some()
+}
+
 /// Name of the per-user data folder.
 const APP_FOLDER: &str = "DDLCDesktop";
 
@@ -50,7 +60,7 @@ impl AppPaths {
         let root = Self::discover_root();
         let user = std::env::var_os(DATA_ENV_VAR)
             .map(PathBuf::from)
-            .or_else(default_user_dir)
+            .or_else(|| if is_isolated() { None } else { default_user_dir() })
             .unwrap_or_else(|| root.clone());
         Self::new(root, user)
     }
@@ -78,6 +88,19 @@ impl AppPaths {
     /// The per-user folder holding settings, chat history and logs.
     pub fn user_dir(&self) -> &Path {
         &self.user
+    }
+
+    /// Where chess games are kept: next to the app, where they are easy to find, or with the
+    /// user's own files if that can't be written to.
+    pub fn games(&self) -> PathBuf {
+        let [here, with_the_rest] = [&self.root, &self.user].map(|dir| dir.join("Chess games"));
+        if std::fs::create_dir_all(&here).is_ok() {
+            return here;
+        }
+        if let Err(e) = std::fs::create_dir_all(&with_the_rest) {
+            log::warn!("Couldn't create {}: {e}", with_the_rest.display());
+        }
+        with_the_rest
     }
 
     pub fn assets(&self) -> PathBuf {
@@ -129,6 +152,15 @@ impl AppPaths {
 
     pub fn memory_file(&self) -> PathBuf {
         self.data_dir().join("memories.json")
+    }
+
+    pub fn keepsakes_file(&self) -> PathBuf {
+        self.data_dir().join("keepsakes.json")
+    }
+
+    /// The networks that tell how people play chess.
+    pub fn chess(&self) -> PathBuf {
+        self.assets().join("chess")
     }
 
     pub fn updater_exe(&self) -> PathBuf {

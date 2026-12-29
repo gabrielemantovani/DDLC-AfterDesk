@@ -11,6 +11,18 @@ use crate::util::{read_if_exists, set_aside, write_json_atomic};
 /// The oldest facts make room beyond this: every one is sent with every message.
 const MAX_FACTS: usize = 200;
 const MAX_FACT_CHARS: usize = 200;
+/// Those are kept as well, without being sent, so that nothing is lost for good.
+const MAX_OLD_FACTS: usize = 2000;
+
+/// Whether `new` says everything `old` does and more: "Has a dog." and "Has a dog named Rex."
+fn covers(new: &str, old: &str) -> bool {
+    let words = |text: &str| -> std::collections::BTreeSet<String> {
+        let text = text.to_lowercase();
+        text.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).map(String::from).collect()
+    };
+    let old = words(old);
+    old.len() > 2 && old.is_subset(&words(new))
+}
 
 pub struct MemoryStore {
     path: PathBuf,
@@ -49,12 +61,20 @@ impl MemoryStore {
         for fact in remember {
             let fact: String = fact.trim().chars().take(MAX_FACT_CHARS).collect();
             if !fact.is_empty() && !facts.iter().any(|f| f.eq_ignore_ascii_case(&fact)) {
+                facts.retain(|old| !covers(&fact, old));
                 facts.push(fact);
             }
         }
         let excess = facts.len().saturating_sub(MAX_FACTS);
-        facts.drain(..excess);
-        if *facts != before {
+        let dropped: Vec<String> = facts.drain(..excess).collect();
+        let changed = *facts != before;
+        if !dropped.is_empty() {
+            let old = self.facts.entry(format!("{} (old)", character.key())).or_default();
+            old.extend(dropped);
+            let excess = old.len().saturating_sub(MAX_OLD_FACTS);
+            old.drain(..excess);
+        }
+        if changed {
             self.save();
         }
     }
@@ -77,6 +97,22 @@ impl MemoryStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_fuller_fact_replaces_the_shorter_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("memories.json");
+        let mut store = MemoryStore::open(path.clone());
+        for fact in ["The user has a dog.", "His sister is Anna.", "The user has a dog named Rex.", "His brother is Anton."] {
+            store.update(Character::Yuri, &[fact.to_string()], &[]);
+        }
+        let facts = ["His sister is Anna.", "The user has a dog named Rex.", "His brother is Anton."];
+        assert_eq!(store.facts(Character::Yuri), facts);
+        let many: Vec<String> = (0..MAX_FACTS).map(|i| format!("Fact {i}.")).collect();
+        store.update(Character::Yuri, &many, &[]);
+        assert_eq!(store.facts(Character::Yuri).len(), MAX_FACTS);
+        assert_eq!(MemoryStore::open(path).facts["yuri (old)"], facts);
+    }
 
     #[test]
     fn remembers_forgets_and_reloads() {

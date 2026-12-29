@@ -16,7 +16,7 @@ use winit::window::{CursorIcon, Window, WindowId, WindowLevel};
 use crate::ai::AiClient;
 use crate::config::ConfigStore;
 use crate::controller::{ButtonAction, Controller, Services, ShellCommand};
-use crate::history::{JsonHistoryRepository, MemoryStore};
+use crate::history::{JsonHistoryRepository, Keepsakes, MemoryStore};
 use crate::keys::{self, KeyAction, KeyPress};
 use crate::paths::AppPaths;
 use crate::platform::{self, Area, Geometry, Presenter};
@@ -57,6 +57,8 @@ const WHEEL_PIXELS: f64 = 40.0;
 const RESIZE_FIX_INTERVAL: Duration = Duration::from_millis(250);
 /// How often to check for the end of a music track while nothing else is happening.
 const MUSIC_POLL: Duration = Duration::from_millis(500);
+/// How often to update the time left while studying.
+const STUDY_POLL: Duration = Duration::from_millis(250);
 /// How often to check whether she wants to say something on her own; that's minutes apart.
 const SPEAK_UP_POLL: Duration = Duration::from_secs(5);
 
@@ -130,6 +132,7 @@ struct Running {
     /// Keeps the audio device open (sounds and music stop when it is dropped).
     _audio: Option<rodio::MixerDeviceSink>,
     sounds: SoundPlayer,
+    paths: AppPaths,
     /// The clickable thing under the pointer, to play the hover sound once per entry.
     hovered: Option<Hit>,
     sprites: SpriteResolver,
@@ -151,6 +154,8 @@ struct Running {
     wrong_size: bool,
     last_resize_fix: Option<Instant>,
     visible: bool,
+    /// Whether a game keeps the pointer on its board.
+    pointer_held: bool,
     last_tick: Instant,
     /// Whether the loop has been sleeping until the next event (nothing animating). That
     /// wait isn't animation time: counting it made text start several characters in.
@@ -196,7 +201,11 @@ impl ApplicationHandler<AppEvent> for App {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::CursorMoved { position, .. } => {
                 app.pointer.position = Some(position);
+                app.controller.set_pointer(app.cursor_normalized());
                 app.update_hover();
+                if let Some(point) = app.cursor_normalized() {
+                    app.controller.stroke(point);
+                }
                 if let Some(start) = app.pointer.pressed_at {
                     let (dx, dy) = (position.x - start.x, position.y - start.y);
                     if dx.abs() >= DRAG_THRESHOLD || dy.abs() >= DRAG_THRESHOLD {
@@ -207,8 +216,10 @@ impl ApplicationHandler<AppEvent> for App {
                     }
                 }
             }
+            WindowEvent::Focused(false) => app.controller.pause_board(),
             WindowEvent::CursorLeft { .. } => {
                 app.pointer.position = None;
+                app.controller.set_pointer(None);
                 app.hovered = None;
             }
             WindowEvent::MouseInput {
@@ -216,7 +227,14 @@ impl ApplicationHandler<AppEvent> for App {
                 button: MouseButton::Left,
                 ..
             } => match state {
-                ElementState::Pressed => app.pointer.pressed_at = app.pointer.position,
+                ElementState::Pressed => {
+                    // A board answers at once, or a piano key would sound late.
+                    if let Some(Hit::Spot(spot)) = app.clickable_under_pointer() {
+                        app.controller.click_board(spot);
+                    } else {
+                        app.pointer.pressed_at = app.pointer.position;
+                    }
+                }
                 ElementState::Released => {
                     // a release without a drag is a click
                     if app.pointer.pressed_at.take().is_some() {
@@ -224,6 +242,18 @@ impl ApplicationHandler<AppEvent> for App {
                     }
                 }
             },
+            WindowEvent::MouseInput {
+                state,
+                button: MouseButton::Right,
+                ..
+            } => {
+                let free = app.cursor_normalized().filter(|p| app.hits.hit(*p).is_none());
+                match (state, free) {
+                    (ElementState::Pressed, Some(point)) => app.controller.touch(point),
+                    (ElementState::Pressed, None) => {}
+                    (ElementState::Released, _) => app.controller.let_go(),
+                }
+            }
             WindowEvent::MouseWheel { delta, .. } => {
                 let notches = match delta {
                     // Down and right both go forward.
@@ -231,7 +261,10 @@ impl ApplicationHandler<AppEvent> for App {
                     MouseScrollDelta::PixelDelta(p) => (p.x - p.y) / WHEEL_PIXELS,
                 };
                 app.wheel += notches;
-                app.scroll_buttons(app.wheel.trunc() as isize);
+                let steps = app.wheel.trunc() as isize;
+                if !app.controller.scroll_log(steps) {
+                    app.scroll_buttons(steps);
+                }
                 app.wheel = app.wheel.fract();
             }
             // A minimised window is parked far off the screen.
@@ -246,6 +279,12 @@ impl ApplicationHandler<AppEvent> for App {
             }
             WindowEvent::ModifiersChanged(modifiers) => app.modifiers = modifiers.state(),
             WindowEvent::KeyboardInput { event, .. } if event.state.is_pressed() => {
+                if app.controller.board().is_some()
+                    && !event.repeat
+                    && let Some(text) = &event.text
+                {
+                    app.controller.type_in_game(text);
+                }
                 let base = event.key_without_modifiers();
                 let press = KeyPress {
                     logical: &event.logical_key,
@@ -273,8 +312,9 @@ impl ApplicationHandler<AppEvent> for App {
                 ..
             } => {
                 // Keep our own pixel size when moving between monitors.
-                let size = app.controller.stage().size;
-                let _ = inner_size_writer.request_inner_size(PhysicalSize::new(size, size));
+                let stage = app.controller.stage();
+                let _ = inner_size_writer
+                    .request_inner_size(PhysicalSize::new(stage.width(), stage.size));
                 app.last_frame = None;
             }
             WindowEvent::RedrawRequested => app.last_frame = None,
@@ -286,18 +326,26 @@ impl ApplicationHandler<AppEvent> for App {
         let Some(app) = &mut self.running else { return };
         app.update(event_loop);
         app.idle = !app.controller.is_animating();
-        if app.idle && app.visible && app.wrong_size {
-            event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + RESIZE_FIX_INTERVAL));
+        let poll = if app.idle && app.visible && app.wrong_size {
+            Some(RESIZE_FIX_INTERVAL)
+        } else if app.idle && app.controller.is_studying() {
+            // The seconds count down.
+            Some(STUDY_POLL)
         } else if app.idle && app.controller.is_music_playing() {
             // Wake now and then to start the next track when this one ends.
-            event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + MUSIC_POLL));
+            Some(MUSIC_POLL)
         } else if app.idle && app.controller.may_speak_up() {
-            event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + SPEAK_UP_POLL));
+            Some(SPEAK_UP_POLL)
         } else if app.idle {
-            event_loop.set_control_flow(ControlFlow::Wait);
+            None
         } else {
-            event_loop.set_control_flow(ControlFlow::WaitUntil(Instant::now() + FRAME_INTERVAL));
-        }
+            Some(FRAME_INTERVAL)
+        };
+        // Blinks and breaths come in between.
+        let wait = poll.into_iter().chain(app.controller.next_motion()).min();
+        event_loop.set_control_flow(
+            wait.map_or(ControlFlow::Wait, |wait| ControlFlow::WaitUntil(Instant::now() + wait)),
+        );
     }
 }
 
@@ -341,6 +389,7 @@ impl Running {
         let fonts = paths.fonts();
         let renderer = std::thread::spawn(move || Renderer::new(&fonts));
 
+        crate::games::chess::maia::set_folder(paths.chess());
         std::fs::create_dir_all(paths.data_dir())?;
         let audio = sound::open_output();
         let mixer = audio.as_ref().map(|a| a.mixer().clone());
@@ -348,8 +397,10 @@ impl Running {
             config_store: ConfigStore::new(paths.config_file()),
             history: Box::new(JsonHistoryRepository::open(paths.history_file())),
             memory: MemoryStore::open(paths.memory_file()),
+            keepsakes: Keepsakes::open(paths.keepsakes_file()),
             ai: AiClient::new(waker.clone())?,
             presence: PresenceService::new(),
+            now_playing: crate::services::now_playing::NowPlaying::start(),
             updater: Updater::new(paths.updater_exe(), paths.root().to_path_buf()),
             music: MusicPlayer::new(mixer.clone(), &paths.music()),
             waker,
@@ -373,6 +424,7 @@ impl Running {
             presenter,
             renderer: renderer.join().map_err(|_| anyhow::anyhow!("Failed to load the fonts"))?,
             sounds: SoundPlayer::new(mixer, &paths.ui_sounds()),
+            paths: paths.clone(),
             _audio: audio,
             hovered: None,
             sprites,
@@ -390,6 +442,7 @@ impl Running {
             wrong_size: false,
             last_resize_fix: None,
             visible: true,
+            pointer_held: false,
             last_tick: Instant::now(),
             idle: false,
         };
@@ -416,6 +469,20 @@ impl Running {
                     self.visible = false;
                     self.controller.set_window_visible(false);
                 }
+                ShellCommand::Note(note) => {
+                    self.sounds.play_note(note, self.controller.note_volume());
+                }
+                ShellCommand::SaveGame(record) => {
+                    if let Err(e) = std::fs::write(self.paths.games().join(&record.name), record.text) {
+                        log::warn!("Couldn't save {}: {e}", record.name);
+                    }
+                }
+                ShellCommand::ShowGames => {
+                    let folder = self.paths.games();
+                    if let Err(e) = open::that_detached(&folder) {
+                        log::warn!("Couldn't open {}: {e}", folder.display());
+                    }
+                }
                 ShellCommand::ShowWindow => {
                     self.presenter.show(false);
                     self.visible = true;
@@ -432,6 +499,20 @@ impl Running {
             self.redraw();
         }
         self.sync_ime();
+        self.sync_pointer();
+    }
+
+    /// Holds the pointer where the game needs it. Repeated every frame, because Windows
+    /// forgets about it now and then.
+    fn sync_pointer(&mut self) {
+        let stage = self.controller.stage();
+        let area = self.controller.holds_pointer().map(|r| {
+            on_screen(r, (stage.x + stage.margin as i32, stage.y), stage.size)
+        });
+        if area.is_some() || self.pointer_held {
+            platform::hold_pointer(&self.window, area);
+        }
+        self.pointer_held = area.is_some();
     }
 
     fn key_action(&mut self, action: KeyAction) {
@@ -439,6 +520,7 @@ impl Running {
         match action {
             KeyAction::Edit(command) => c.edit(command),
             KeyAction::Submit => c.submit_input(),
+            KeyAction::Cancel if c.holds_pointer().is_some() => c.pause_board(),
             KeyAction::Cancel => c.cancel_input(),
             KeyAction::Copy => c.copy_input(false),
             KeyAction::Cut => c.cut_input(),
@@ -471,11 +553,13 @@ impl Running {
         }
     }
 
+    /// Where the pointer is, in the coordinates of the frame.
     fn cursor_normalized(&self) -> Option<(f32, f32)> {
-        let size = self.controller.stage().size.max(1) as f64;
+        let stage = self.controller.stage();
+        let (size, margin) = (stage.size.max(1) as f64, stage.margin as f64);
         self.pointer
             .position
-            .map(|p| ((p.x / size) as f32, (p.y / size) as f32))
+            .map(|p| (((p.x - margin) / size) as f32, (p.y / size) as f32))
     }
 
     /// What can be clicked under the pointer (a disabled button can't).
@@ -490,7 +574,10 @@ impl Running {
     /// Plays the hover sound when the pointer moves onto something clickable.
     fn update_hover(&mut self) {
         let hovered = self.clickable_under_pointer();
-        if hovered.is_some() && hovered != self.hovered {
+        if hovered.is_some()
+            && hovered != self.hovered
+            && !matches!(hovered, Some(Hit::Spot(_)))
+        {
             self.play(Sfx::Hover);
         }
         self.hovered = hovered;
@@ -508,12 +595,20 @@ impl Running {
             Some(Hit::Button { action, enabled }) => {
                 if enabled {
                     self.controller.press(action);
-                    if matches!(action, ButtonAction::Open(_) | ButtonAction::BackToMain) {
+                    if matches!(
+                        action,
+                        ButtonAction::Open(_)
+                            | ButtonAction::BackToMain
+                            | ButtonAction::ToggleMore
+                            | ButtonAction::Do(_)
+                            | ButtonAction::OpenScenes
+                    ) {
                         self.first_button = 0; // Another row.
                     }
                 }
             }
             Some(Hit::Choice(index)) => self.controller.pick_choice(index),
+            Some(Hit::Spot(_)) => {} // Handled when the button went down.
             Some(Hit::PopupOption(index)) => self.controller.answer_popup(index),
             Some(Hit::ScrollButtons(step)) => self.scroll_buttons(step),
             None => self.controller.click(),
@@ -537,20 +632,23 @@ impl Running {
     /// window of any other size cuts the character off: present again at the stage's size.
     fn check_window_size(&mut self) {
         let size = self.window.inner_size();
-        let wanted = self.controller.stage().size;
+        let stage = self.controller.stage();
+        let wanted = (stage.width(), stage.size);
         // Until the stage's size has been presented there is nothing to compare. Zero while
         // minimised; nothing to fix there.
-        let presented = self.applied_geometry.is_some_and(|g| g.size == wanted);
+        let presented = self.applied_geometry.is_some_and(|g| (g.width, g.height) == wanted);
         self.wrong_size = presented
             && size.width != 0
             && size.height != 0
-            && (size.width, size.height) != (wanted, wanted);
+            && (size.width, size.height) != wanted;
         let recent = |at: Instant| at.elapsed() < RESIZE_FIX_INTERVAL;
         if self.wrong_size && !self.last_resize_fix.is_some_and(recent) {
             log::info!(
-                "Window was resized to {}x{}, expected {wanted}x{wanted}; resizing it back",
+                "Window was resized to {}x{}, expected {}x{}; resizing it back",
                 size.width,
-                size.height
+                size.height,
+                wanted.0,
+                wanted.1
             );
             self.last_resize_fix = Some(Instant::now());
             self.applied_geometry = None;
@@ -575,7 +673,8 @@ impl Running {
         let geometry = Geometry {
             x: stage.x,
             y: stage.y,
-            size: stage.size,
+            width: stage.width(),
+            height: stage.size,
         };
         let move_window = self.applied_geometry != Some(geometry);
         if !move_window && self.last_frame.as_ref() == Some(&frame) {
@@ -596,16 +695,29 @@ impl Running {
     }
 }
 
+/// The pixels of the screen that lie fully inside `area` of the window
+/// whose square starts at `origin`.
+fn on_screen(area: crate::ui::layout::Rect, origin: (i32, i32), size: u32) -> Area {
+    let size = size as f32;
+    let (left, top) = ((area.left * size).ceil() as i32, (area.top * size).ceil() as i32);
+    Area {
+        left: origin.0 + left,
+        top: origin.1 + top,
+        width: ((area.right * size).floor() as i32 - left).max(1),
+        height: ((area.bottom * size).floor() as i32 - top).max(1),
+    }
+}
+
 fn window_attributes(controller: &Controller) -> winit::window::WindowAttributes {
     let stage = controller.stage();
     let attributes = Window::default_attributes()
-        .with_title("DDLC Desktop")
+        .with_title("DDLC AfterDesk")
         .with_decorations(false)
         .with_resizable(false)
         .with_visible(false)
         .with_active(false)
         .with_window_level(WindowLevel::AlwaysOnTop)
-        .with_inner_size(PhysicalSize::new(stage.size, stage.size))
+        .with_inner_size(PhysicalSize::new(stage.width(), stage.size))
         .with_position(PhysicalPosition::new(stage.x, stage.y));
 
     #[cfg(windows)]
@@ -619,4 +731,17 @@ fn window_attributes(controller: &Controller) -> winit::window::WindowAttributes
     let attributes = attributes.with_transparent(true);
 
     attributes
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_board_is_found_on_the_screen() {
+        // On a monitor to the left of the main one.
+        let area = crate::ui::layout::Rect { left: 0.25, top: 0.1, right: 0.75, bottom: 0.6 };
+        let expected = Area { left: -900, top: 60, width: 200, height: 200 };
+        assert_eq!(on_screen(area, (-1000, 20), 400), expected);
+    }
 }

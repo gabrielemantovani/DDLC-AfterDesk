@@ -1,8 +1,8 @@
 //! Presentation state owned by the controller: what the character looks like, what text
 //! is being "typed" into the textbox, and where the window is. Pure data, no rendering.
 
+use super::life::Prop;
 use crate::platform::Area;
-use crate::ai::response::Style;
 use crate::character::Character;
 use crate::character::profile::{DEFAULT_EXPRESSION, DEFAULT_POSE};
 
@@ -125,7 +125,9 @@ pub struct Look {
     pub expression: String,
     pub pose_left: String,
     pub pose_right: String,
-    pub style: Style,
+    /// One of [`Character::outfits`].
+    pub outfit: &'static str,
+    pub prop: Option<Prop>,
 }
 
 impl Look {
@@ -135,21 +137,45 @@ impl Look {
             expression: DEFAULT_EXPRESSION.into(),
             pose_left: DEFAULT_POSE.into(),
             pose_right: DEFAULT_POSE.into(),
-            style: Style::Normal,
+            outfit: crate::character::outfits::NORMAL,
+            prop: None,
         }
     }
 }
 
-/// Window geometry in physical pixels. The window is always square.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// `from` a little closer to `to`, fast at first; there once it is within `near`.
+pub fn ease(from: f32, to: f32, near: f32, dt: f32) -> f32 {
+    let next = to + (from - to) * (-12.0 * dt).exp();
+    if (next - to).abs() <= near { to } else { next }
+}
+
+/// `from` a little closer to `to`, slow at both ends, and how fast it is then (it was `speed`).
+pub fn glide(from: f32, to: f32, speed: f32, dt: f32) -> (f32, f32) {
+    const RATE: f32 = 14.0;
+    let left = from - to;
+    let push = (speed + RATE * left) * dt;
+    let fade = (-RATE * dt).exp();
+    (to + (left + push) * fade, (speed - RATE * push) * fade)
+}
+
+/// Window geometry in physical pixels. What is drawn is laid out in a square of `size`, as in
+/// the original; `margin` is room for more people on either side of it.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stage {
     pub x: i32,
     pub y: i32,
     pub size: u32,
+    pub margin: u32,
     /// The usable area of the monitor she is on.
     pub area: Area,
     /// Width of the main display, which text outlines are scaled to.
     pub display_width: i32,
+    /// The width asked for by [`Stage::make_room`], in squares.
+    room: f32,
+    /// Where the window was before it grew, and where it went then.
+    home: Option<((i32, i32), (i32, i32))>,
+    /// Where the window is sliding to.
+    going_to: Option<i32>,
 }
 
 pub const DEFAULT_SIZE: u32 = 600;
@@ -163,6 +189,10 @@ impl Stage {
             size: DEFAULT_SIZE,
             area,
             display_width: area.width,
+            margin: 0,
+            room: 1.0,
+            home: None,
+            going_to: None,
         };
         stage.reset();
         stage
@@ -186,14 +216,87 @@ impl Stage {
     pub fn place_bottom(&mut self, center_x: i32, size: u32) {
         let size = (size as i32).min(self.max_size());
         self.size = size as u32;
+        (self.margin, self.room) = (0, 1.0);
         self.stand_at(center_x - size / 2);
     }
 
     /// Stands on the bottom of the screen at `x`, fully inside it.
     fn stand_at(&mut self, x: i32) {
         let (area, size) = (self.area, self.size as i32);
-        self.x = x.min(area.left + area.width - size).max(area.left);
+        self.x = self.inside(x);
+        (self.home, self.going_to) = (None, None);
         self.y = area.top + area.height - size;
+    }
+
+    pub fn room(&self) -> f32 {
+        self.room
+    }
+
+    pub fn width(&self) -> u32 {
+        self.size + self.margin * 2
+    }
+
+    fn margin_for(&self, room: f32) -> u32 {
+        let spare = (self.area.width.max(0) as u32).saturating_sub(self.size);
+        ((self.size as f32 * (room - 1.0)) as u32).min(spare) / 2
+    }
+
+    /// `x` for the window, or the nearest place where it isn't cut off.
+    fn inside(&self, x: i32) -> i32 {
+        x.min(self.area.left + self.area.width - self.width() as i32).max(self.area.left)
+    }
+
+    /// From the middle of the square to either side of the window, in squares, once there is
+    /// `room`.
+    pub fn reach(&self, room: f32) -> f32 {
+        0.5 + self.margin_for(room) as f32 / self.size.max(1) as f32
+    }
+
+    /// Makes the window `room` squares wide. Nothing on it changes size or moves, unless it
+    /// has to slide away from the edge of the screen; it slides back when the room is given up.
+    pub fn make_room(&mut self, room: f32) {
+        if room == self.room {
+            return;
+        }
+        let at = (self.going_to.unwrap_or(self.x), self.y);
+        let home = match self.home {
+            _ if self.room == 1.0 => Some((at.0 + self.margin as i32, at.1)),
+            Some((home, went)) if went == at => Some(home),
+            _ => None, // The user moved her since.
+        };
+        self.room = room;
+        let before = self.margin as i32;
+        self.margin = self.margin_for(room);
+        let wider = self.margin as i32 - before;
+        self.x -= wider;
+        let to = match home {
+            Some(home) if home.1 == self.y => self.inside(home.0 - self.margin as i32),
+            _ => self.inside(at.0 - wider),
+        };
+        // Exactly where the user had her, even if that was partly off the screen.
+        let to = home.filter(|_| room == 1.0).map_or(to, |home| home.0);
+        self.home = home.filter(|_| room != 1.0).map(|home| (home, (to, self.y)));
+        self.going_to = (to != self.x).then_some(to);
+    }
+
+    /// The window is at `x`, `y` now. If that isn't our doing, the user is dragging it.
+    pub fn moved(&mut self, x: i32, y: i32) {
+        if (x, y) != (self.x, self.y) {
+            self.going_to = None;
+        }
+        (self.x, self.y) = (x, y);
+    }
+
+    pub fn is_sliding(&self) -> bool {
+        self.going_to.is_some()
+    }
+
+    pub fn tick(&mut self, dt: f32) {
+        if let Some(to) = self.going_to {
+            // Rounded towards the end, or it would never quite get there.
+            self.x = to - ease((to - self.x) as f32, 0.0, 1.0, dt) as i32;
+            self.going_to = (to != self.x).then_some(to);
+        }
     }
 
     /// Large and centred, used for scripted scenes.
@@ -211,10 +314,16 @@ impl Stage {
             let max = (self.area.height as f32 * 0.95).min(self.max_size() as f32);
             let min = (self.area.height as f32 * 0.5).min(max);
             let t = (scale.clamp(1, 10) - 1) as f32 / 9.0;
+            let middle = self.x + self.width() as i32 / 2;
             self.size = (min + t * (max - min)).max(1.0) as u32;
+            self.margin = self.margin_for(self.room);
+            if self.margin > 0 {
+                self.x = middle - self.width() as i32 / 2;
+            }
         }
         let x = x.map_or(self.x, |percent| {
             self.area.left + (percent.clamp(0, 100) as f32 / 100.0 * self.area.width as f32) as i32
+                - self.margin as i32
         });
         self.stand_at(x);
     }
@@ -228,9 +337,11 @@ impl Stage {
         let standing = self.y + self.size as i32 == self.area.top + self.area.height;
         self.area = area;
         self.size = self.size.min(self.max_size() as u32);
+        self.margin = self.margin_for(self.room);
+        (self.home, self.going_to) = (None, None);
         const VISIBLE: i32 = 40;
         let size = self.size as i32;
-        let off_screen = self.x + size < area.left + VISIBLE
+        let off_screen = self.x + (self.width() as i32) < area.left + VISIBLE
             || self.x > area.left + area.width - VISIBLE
             || self.y + size < area.top + VISIBLE
             || self.y > area.top + area.height - VISIBLE;
@@ -301,9 +412,57 @@ mod tests {
     fn fits(s: &Stage) -> bool {
         let (a, size) = (s.area, s.size as i32);
         s.x >= a.left
-            && s.x + size <= a.left + a.width
+            && s.x + s.width() as i32 <= a.left + a.width
             && s.y >= a.top
             && s.y + size <= a.top + a.height
+    }
+
+    fn settle(s: &mut Stage) {
+        for _ in 0..200 {
+            s.tick(0.016);
+        }
+        assert!(!s.is_sliding());
+    }
+
+    #[test]
+    fn a_crowd_gets_a_wider_window() {
+        let middle = |s: &Stage| s.x + s.width() as i32 / 2;
+        let mut s = Stage::new(MAIN);
+        let before = s;
+        s.make_room(1.0);
+        assert_eq!(s, before);
+        for (room, width) in [(1.5, 900), (2.0, 1200), (1.5, 900)] {
+            let at = middle(&s);
+            s.make_room(room);
+            assert_eq!(middle(&s), at, "what is on it stays put at first");
+            settle(&mut s);
+            assert_eq!((s.width(), s.size, s.y), (width, 600, before.y), "wider, not larger");
+            assert_eq!(s.x + width as i32, 1920, "only as far away from the edge as needed");
+        }
+        s.make_room(1.0);
+        settle(&mut s);
+        assert_eq!(s, before, "back to the pixel");
+
+        // Moved by the user in the meantime, she stays there.
+        s.make_room(2.0);
+        settle(&mut s);
+        s.moved(100, 50);
+        s.make_room(1.0);
+        settle(&mut s);
+        assert_eq!((s.x, s.y, s.size), (400, 50, 600));
+
+        // Taken hold of while it slides, it stops.
+        s.moved(1300, 50);
+        s.make_room(2.0);
+        s.tick(0.016);
+        s.moved(500, 60);
+        assert!(!s.is_sliding() && s.x == 500);
+
+        // Never wider than the screen, at any size.
+        for scale in [1, 5, 10] {
+            s.move_to(Some(90), Some(scale));
+            assert!(fits(&s) && s.width() <= 1920 && s.margin > 0, "{s:?}");
+        }
     }
 
     #[test]

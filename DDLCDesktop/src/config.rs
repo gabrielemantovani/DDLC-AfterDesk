@@ -16,7 +16,7 @@ use std::sync::Mutex;
 use serde_json::{Map, Value, json};
 
 use crate::character::Character;
-use crate::secrets::{self, Keyring, SecretStore};
+use crate::secrets::{self, SecretStore};
 use crate::util::{read_if_exists, write_json_atomic};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,10 +69,9 @@ impl InputMode {
     }
 }
 
-/// Google's free models. Used with a Gemini key. The first answers by far the most often; the
-/// others only allow 20 free requests a day.
+/// Google's free models, best first. Used with a Gemini key.
 pub const GEMINI_MODELS: [&str; 3] =
-    ["gemini-3.5-flash-lite", "gemini-helium", "gemini-4-hydrogen"];
+    ["gemini-helium", "gemini-4-hydrogen", "gemini-3.5-flash-lite"];
 
 pub const MIN_AUTO_SPEED: i32 = 1;
 pub const MAX_AUTO_SPEED: i32 = 5;
@@ -116,12 +115,16 @@ pub struct Config {
     /// Output token limit. `0` means unlimited.
     pub max_tokens: u32,
 
-    // backups for OpenRouter's free models
-    /// A Gemini API key: with one, Google is asked as well (see `ai::request::routes`).
+    /// A Gemini API key: with one, Google backs up the chat (see `ai::request::routes`).
     /// Kept in the credential store only (see [`ConfigStore::save_gemini_key`]).
     pub gemini_key: String,
     /// A Groq API key: one more service to ask, kept like the Gemini key.
     pub groq_key: String,
+    /// She knows which song a music player such as Spotify is playing.
+    pub follow_music: bool,
+    /// Only services that don't train on messages (and one the user allows), and private details are taken out first
+    /// (see `ai::privacy`).
+    pub private_mode: bool,
     /// She only talks when spoken to: no first messages or visitors.
     pub quiet_mode: bool,
 
@@ -133,8 +136,14 @@ pub struct Config {
     // behaviour
     pub behaviour_preset: String,
     pub character: Character,
+    /// The club members who take part in every conversation besides `character`.
+    pub group: Vec<Character>,
     pub input_mode: InputMode,
     pub enable_window_controls: bool,
+    /// They blink, breathe and change faces softly, and have small habits of their own.
+    pub animations: bool,
+    /// The right mouse button pats, boops and holds hands.
+    pub touch: bool,
 
     // updates
     /// Check for a new version in the background at every start.
@@ -170,14 +179,19 @@ impl Default for Config {
             max_tokens: 0,
             gemini_key: String::new(),
             groq_key: String::new(),
+            follow_music: true,
+            private_mode: true,
             quiet_mode: false,
             pronouns: "he/him".into(),
             user_name: "User".into(),
             language: "English".into(),
             behaviour_preset: "default".into(),
             character: Character::Monika,
+            group: Vec::new(),
             input_mode: InputMode::Text,
             enable_window_controls: true,
+            animations: true,
+            touch: true,
             check_updates_on_start: true,
             include_prereleases: false,
             disclaimer_shown: false,
@@ -196,7 +210,18 @@ impl Config {
             |key: &str, def: &str| get(key).and_then(Value::as_str).unwrap_or(def).to_string();
         let int_or = |key: &str, def: i64| get(key).and_then(Value::as_i64).unwrap_or(def);
 
-        let mut config = Self {
+        let character = get("character")
+            .and_then(Value::as_str)
+            .and_then(Character::from_key)
+            .unwrap_or(d.character);
+        let group: Vec<&str> = get("group")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+
+        Self {
             // older builds wrote "run_on_boot" but read "start_on_boot"; accept both
             run_on_boot: get("run_on_boot")
                 .or_else(|| get("start_on_boot"))
@@ -230,32 +255,29 @@ impl Config {
             max_tokens: int_or("max_tokens", d.max_tokens.into()).clamp(0, u32::MAX.into()) as u32,
             gemini_key: d.gemini_key,
             groq_key: d.groq_key,
-            quiet_mode: false, // Below: it depends on the model.
+            follow_music: bool_or("follow_music", d.follow_music),
+            private_mode: bool_or("private_mode", d.private_mode),
+            quiet_mode: bool_or("quiet_mode", d.quiet_mode),
             pronouns: str_or("pronouns", &d.pronouns),
             user_name: str_or("user_name", &d.user_name),
             language: str_or("language", &d.language),
             behaviour_preset: str_or("behaviour_preset", &d.behaviour_preset),
-            character: get("character")
-                .and_then(Value::as_str)
-                .and_then(Character::from_key)
-                .unwrap_or(d.character),
+            character,
+            group: Character::ALL
+                .into_iter()
+                .filter(|c| *c != character && group.contains(&c.key()))
+                .collect(),
             input_mode: match get("input_mode").and_then(Value::as_str) {
                 Some("choice") => InputMode::Choice,
                 _ => InputMode::Text,
             },
             enable_window_controls: bool_or("enable_window_controls", d.enable_window_controls),
+            animations: bool_or("animations", d.animations),
+            touch: bool_or("touch", d.touch),
             check_updates_on_start: bool_or("check_updates_on_start", d.check_updates_on_start),
             include_prereleases: bool_or("include_prereleases", d.include_prereleases),
             disclaimer_shown: bool_or("disclaimer_shown", d.disclaimer_shown),
-        };
-        // Nobody should pay for messages they didn't ask for, unless they turn this off.
-        config.quiet_mode = bool_or("quiet_mode", !config.uses_free_model());
-        config
-    }
-
-    /// Whether chatting costs nothing: a free OpenRouter model is chosen.
-    pub fn uses_free_model(&self) -> bool {
-        self.api == ApiProvider::OpenRouter && self.model.ends_with(":free")
+        }
     }
 
     /// The JSON for `config.json`. Leaves out the API key, which [`ConfigStore`] keeps
@@ -284,13 +306,18 @@ impl Config {
         put("custom_endpoint", json!(self.custom_endpoint));
         put("message_history_size", json!(self.message_history_size));
         put("max_tokens", json!(self.max_tokens));
+        put("follow_music", json!(self.follow_music));
+        put("private_mode", json!(self.private_mode));
         put("quiet_mode", json!(self.quiet_mode));
         put("pronouns", json!(self.pronouns));
         put("user_name", json!(self.user_name));
         put("language", json!(self.language));
         put("behaviour_preset", json!(self.behaviour_preset));
         put("character", json!(self.character.key()));
+        put("group", json!(self.group.iter().map(|c| c.key()).collect::<Vec<_>>()));
         put("enable_window_controls", json!(self.enable_window_controls));
+        put("animations", json!(self.animations));
+        put("touch", json!(self.touch));
         put("check_updates_on_start", json!(self.check_updates_on_start));
         put("include_prereleases", json!(self.include_prereleases));
         put("input_mode", json!(self.input_mode.key()));
@@ -327,12 +354,10 @@ pub struct ConfigStore {
 
 impl ConfigStore {
     pub fn new(path: PathBuf) -> Self {
-        Self::with_secrets(
-            path,
-            Box::new(Keyring::new(secrets::API_KEY)),
-            Box::new(Keyring::new(secrets::GEMINI_KEY)),
-            Box::new(Keyring::new(secrets::GROQ_KEY)),
-        )
+        let isolated = crate::paths::is_isolated();
+        let [api, gemini, groq] = [secrets::API_KEY, secrets::GEMINI_KEY, secrets::GROQ_KEY]
+            .map(|name| secrets::store(name, isolated));
+        Self::with_secrets(path, api, gemini, groq)
     }
 
     pub fn with_secrets(
@@ -578,15 +603,6 @@ mod tests {
         assert_eq!(cfg.character, Character::Yuri);
         assert!(cfg.run_on_boot);
         assert_eq!(cfg.max_tokens, Config::default().max_tokens);
-    }
-
-    #[test]
-    fn quiet_by_default_where_messages_cost_money() {
-        let quiet = |json| Config::from_json(&json).quiet_mode;
-        assert!(!quiet(json!({ "model": "a/b:free" })));
-        assert!(quiet(json!({ "model": "a/b" })));
-        assert!(quiet(json!({ "api": "openai", "model": "gpt" })));
-        assert!(!quiet(json!({ "model": "a/b", "quiet_mode": false })));
     }
 
     #[test]

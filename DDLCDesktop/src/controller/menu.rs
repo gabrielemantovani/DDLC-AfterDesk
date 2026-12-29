@@ -7,6 +7,7 @@
 
 use super::Controller;
 use super::input::InputField;
+use super::play::Activities;
 use crate::character::Character;
 use crate::config::ApiProvider;
 use crate::config::{InputMode, MAX_SOUND_VOLUME};
@@ -26,12 +27,18 @@ pub enum SettingsPage {
     Audio,
     /// Music controls, opened from the main menu.
     Music,
+    /// Who takes part in the conversation, opened from the main menu.
+    Group,
+    /// What was said before, opened from the main menu.
+    History,
     Discord,
     Api,
     Character,
     CharacterSwitch,
-    /// Keys of services that answer when OpenRouter's free models can't.
-    BackupKeys,
+    /// Blinking and the like, and the right mouse button.
+    Motion,
+    /// Seeing the desktop, knowing the music, and what services may do with it.
+    Extras,
     User,
     Updates,
 }
@@ -43,6 +50,29 @@ pub enum ButtonAction {
     ToggleAuto,
     Reset,
     ToggleInputMode,
+    /// The "•••" button: folds the less used buttons out and in.
+    ToggleMore,
+    ToggleGroupMember(Character),
+    CallGroup,
+    OpenScenes,
+    /// A menu of things to do.
+    Do(Activities),
+    RestartGame,
+    TakeBack,
+    /// Offers a draw, or takes hers.
+    Draw,
+    DeclineDraw,
+    Resign,
+    /// The scoreboard of the championship, or the board again.
+    ToggleScores,
+    /// Copies the game as a PGN and opens the folder with all of them.
+    ShowGames,
+    /// She plays the piano herself.
+    Perform,
+    PerformHerSong,
+    /// Leaves the game, or stops studying.
+    StopActivity,
+    ScrollLog(isize),
     // navigation
     Open(SettingsPage),
     BackToMain,
@@ -50,6 +80,8 @@ pub enum ButtonAction {
     ToggleRunInBackground,
     ToggleRunOnBoot,
     CycleAutoSpeed,
+    ToggleAnimations,
+    ToggleTouch,
     ToggleUiSounds,
     SoundVolumeDown,
     SoundVolumeUp,
@@ -64,7 +96,8 @@ pub enum ButtonAction {
     ToggleRichPresence,
     ToggleRichPresenceCharacter,
     ToggleWindowControl,
-    StartPoem,
+    ToggleSongs,
+    TogglePrivate,
     ForgetMemories,
     /// No first messages or visitors.
     ToggleQuiet,
@@ -72,7 +105,6 @@ pub enum ButtonAction {
     TogglePrereleases,
     CheckForUpdatesNow,
     OpenReleaseNotes,
-    OpenDiscord,
     OpenModelList,
     SwitchCharacter(Character),
     Edit(InputField),
@@ -136,6 +168,69 @@ impl Controller {
         let back = |page| button("Back", A::Open(page));
 
         match self.menu {
+            Menu::Main if self.is_occupied() => {
+                let mut buttons = Vec::new();
+                if let Some(board) = self.board() {
+                    let over = board.result().is_some();
+                    let championship = self.game.as_ref().filter(|game| game.is_championship());
+                    if championship.is_some_and(|game| over && !game.is_championship_over()) {
+                        buttons.push(button("Next game", A::RestartGame));
+                    } else if championship.is_none() && board.seat() == crate::games::Seat::Aside {
+                        buttons.push(button("New game", A::RestartGame));
+                    }
+                    if board.draw_offered() {
+                        buttons.push(button("Accept draw", A::Draw));
+                        buttons.push(button("Decline", A::DeclineDraw));
+                    }
+                    if board.can_resign() {
+                        if !board.draw_offered() {
+                            let mut draw = button("Offer draw", A::Draw);
+                            draw.enabled = board.can_offer_draw();
+                            buttons.push(draw);
+                        }
+                        buttons.push(button("Resign", A::Resign));
+                    }
+                    if championship.is_some() {
+                        let label = if self.shows_scores() { "Board" } else { "Scores" };
+                        buttons.push(button(label, A::ToggleScores));
+                    }
+                    if board.can_take_back() {
+                        buttons.push(button("Take back", A::TakeBack));
+                    }
+                    if self.has_record() {
+                        buttons.push(button("PGN", A::ShowGames));
+                    }
+                    if self.can_perform() {
+                        buttons.push(button("Play for me", A::Perform));
+                        if self.has_her_song() {
+                            buttons.push(button("Your Reality", A::PerformHerSong));
+                        }
+                    }
+                    buttons.push(button(if over { "Done" } else { "Stop" }, A::StopActivity));
+                } else {
+                    buttons.push(button("Stop studying", A::StopActivity));
+                }
+                buttons.push(button("Close", A::Close));
+                buttons
+            }
+            Menu::Main if self.more_open => {
+                let mut buttons = vec![
+                    button("Games", A::Do(Activities::Games)),
+                    button("Poem", A::Do(Activities::Poem)),
+                    button("Study", A::Do(Activities::Study)),
+                    button("I'm off to...", A::Do(Activities::Off)),
+                    button("Group", A::Open(P::Group)),
+                    button("History", A::Open(P::History)),
+                    button("Music", A::Open(P::Music)),
+                    toggle("Quiet: ", cfg.quiet_mode, A::ToggleQuiet),
+                    button("Back", A::ToggleMore),
+                ];
+                for b in &mut buttons {
+                    let starts = matches!(b.action, A::Do(_));
+                    b.enabled = !starts || self.can_start_turn();
+                }
+                buttons
+            }
             Menu::Main => {
                 let mut input_mode = button(
                     format!(
@@ -148,19 +243,37 @@ impl Controller {
                     A::ToggleInputMode,
                 );
                 input_mode.enabled = self.input_mode_switchable;
+                let stop = self.talk_game.is_some().then(|| button("Stop game", A::StopActivity));
                 let mut buttons = vec![
                     button("Close", A::Close),
                     toggle("Auto: ", self.auto_mode, A::ToggleAuto),
                     button("Reset", A::Reset),
-                    toggle("Quiet: ", cfg.quiet_mode, A::ToggleQuiet),
                     input_mode,
-                    button("Music", A::Open(P::Music)),
                     button("Settings", A::Open(P::Root)),
+                    button("•••", A::ToggleMore),
                 ];
-                let mut poem = button("Poem", A::StartPoem);
-                poem.enabled = self.can_start_turn();
-                buttons.insert(3, poem);
+                buttons.splice(0..0, stop);
                 buttons
+            }
+            Menu::Settings(P::History) => vec![
+                button("Older", A::ScrollLog(-1)),
+                button("Newer", A::ScrollLog(1)),
+                button("Back", A::BackToMain),
+            ],
+            Menu::Settings(P::Group) => {
+                let mut call = button("Call them", A::CallGroup);
+                call.enabled = !cfg.group.is_empty();
+                let mut scenes = button("Scenes", A::OpenScenes);
+                scenes.enabled = call.enabled;
+                Character::ALL
+                    .into_iter()
+                    .filter(|c| *c != cfg.character)
+                    .map(|c| {
+                        let label = format!("{c}: ");
+                        toggle(&label, cfg.group.contains(&c), A::ToggleGroupMember(c))
+                    })
+                    .chain([call, scenes, button("Back", A::BackToMain)])
+                    .collect()
             }
             Menu::Settings(P::Root) => vec![
                 button("Application", A::Open(P::Application)),
@@ -170,7 +283,6 @@ impl Controller {
                 button("Character", A::Open(P::Character)),
                 button("User", A::Open(P::User)),
                 button("Updates", A::Open(P::Updates)),
-                button("Discord", A::OpenDiscord),
                 button("Back", A::BackToMain),
             ],
             Menu::Settings(P::Application) => vec![
@@ -266,7 +378,6 @@ impl Controller {
                         b.enabled = false;
                     }
                 }
-                buttons.push(button("Backup keys", A::Open(P::BackupKeys)));
                 buttons.push(back(P::Root));
                 buttons
             }
@@ -278,18 +389,28 @@ impl Controller {
                     cfg.enable_window_controls,
                     A::ToggleWindowControl,
                 ),
+                button("Motion", A::Open(P::Motion)),
+                // A page of its own: with these the row overflowed the window.
+                button("Extras", A::Open(P::Extras)),
                 back(P::Root),
             ],
-            Menu::Settings(P::BackupKeys) => {
+            Menu::Settings(P::Motion) => vec![
+                toggle("Animations: ", cfg.animations, A::ToggleAnimations),
+                toggle("Touch: ", cfg.touch, A::ToggleTouch),
+                back(P::Character),
+            ],
+            Menu::Settings(P::Extras) => {
                 let mut buttons = vec![
-                    button("Gemini key", A::Edit(InputField::GeminiKey)),
-                    button("Groq key", A::Edit(InputField::GroqKey)),
+                toggle("Songs: ", cfg.follow_music, A::ToggleSongs),
+                toggle("Private: ", cfg.private_mode, A::TogglePrivate),
+                button("Gemini key", A::Edit(InputField::GeminiKey)),
+                button("Groq key", A::Edit(InputField::GroqKey)),
                 ];
                 // One check at a time: another would replace the one that is running.
                 for b in &mut buttons {
-                    b.enabled = !self.is_checking_api();
+                    b.enabled &= !(self.is_checking_api() && matches!(b.action, A::Edit(_)));
                 }
-                buttons.push(back(P::Api));
+                buttons.push(back(P::Character));
                 buttons
             }
             Menu::Settings(P::CharacterSwitch) => Character::ALL
@@ -385,6 +506,16 @@ impl Controller {
                 cfg.sound_volume, cfg.music_volume
             )),
             SettingsPage::Music => Some(self.music_page_text()),
+            SettingsPage::History => Some(format!(
+                "What you and {} said before.\nScroll with the mouse wheel.",
+                cfg.character
+            )),
+            SettingsPage::Group => Some(if cfg.group.is_empty() {
+                format!("Who should join {}?", cfg.character)
+            } else {
+                let names = crate::character::prompts::names(&cfg.group);
+                format!("Together with {}: {names}.\nThey stay until you turn them off.", cfg.character)
+            }),
             SettingsPage::Api => {
                 let text = self.api_page_text();
                 self.ask_free_quota();
@@ -394,10 +525,14 @@ impl Controller {
                 "Current character: {}\nCurrent preset: {}\nChoose an option...",
                 cfg.character, cfg.behaviour_preset
             )),
-            SettingsPage::BackupKeys => Some(format!(
-                "Asked when OpenRouter's free models are full. Gemini: {} | Groq: {}\nChoose an option...",
-                if cfg.gemini_key.is_empty() { "not set" } else { "set" },
-                if cfg.groq_key.is_empty() { "not set" } else { "set" },
+            SettingsPage::Extras => Some(format!(
+                "{}\nChoose an option...",
+                match (cfg.gemini_key.is_empty(), cfg.groq_key.is_empty()) {
+                    (true, true) => "Free Gemini and Groq keys back up the chat.",
+                    (false, true) => "Gemini backs up the chat. A free Groq key adds another.",
+                    (true, false) => "Groq backs up the chat.",
+                    (false, false) => "Gemini and Groq back up the chat.",
+                }
             )),
             SettingsPage::CharacterSwitch => Some(format!(
                 "Select a new character...\nCurrent: {}",
@@ -416,14 +551,22 @@ impl Controller {
             } else {
                 format!(
                     "Installed version: {}\nThe updater (Updater.exe) is missing, so updates \
-                     can't be checked. Reinstall DDLC Desktop to get it back.",
+                     can't be checked. Reinstall DDLC AfterDesk to get it back.",
                     crate::VERSION
                 )
             }),
+            SettingsPage::Motion => Some(
+                "Touch: right-click Monika's or Yuri's head, nose, hand or shoulder.\n\
+                 Hold the button to stroke or to hold hands.\nChoose an option..."
+                    .to_string(),
+            ),
             SettingsPage::Application | SettingsPage::Discord => None,
         };
         if let Some(text) = text {
             self.dialogue.say(&text);
+        }
+        if page == SettingsPage::History {
+            self.open_log();
         }
     }
 }

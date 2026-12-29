@@ -37,7 +37,7 @@ namespace Uninstaller
             Process[] activeProcesses = Process.GetProcessesByName("DDLCDesktop");
             if (activeProcesses.Length > 0)
             {
-                MessageBox.Show("DDLCDesktop is currently running. Please close the application before uninstalling.", "Uninstall Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("DDLC AfterDesk is currently running. Please close the application before uninstalling.", "Uninstall Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Environment.Exit(0);
                 return;
             }
@@ -45,7 +45,7 @@ namespace Uninstaller
             string installDir = AppDomain.CurrentDomain.BaseDirectory;
             if (!File.Exists(Path.Combine(installDir, "DDLCDesktop.exe")))
             {
-                MessageBox.Show("DDLCDesktop does not appear to be installed in this directory. Please run this uninstaller from the DDLCDesktop installation directory.", "Uninstall Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("DDLC AfterDesk does not appear to be installed in this directory. Please run this uninstaller from the DDLC AfterDesk installation directory.", "Uninstall Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Environment.Exit(0);
                 return;
             }
@@ -53,7 +53,7 @@ namespace Uninstaller
 
         private static void BeginPipeline()
         {
-            var res = MessageBox.Show("This application will uninstall DDLCDesktop from your system. Do you want to proceed?", "Uninstall DDLCDesktop", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            var res = MessageBox.Show("This application will uninstall DDLC AfterDesk from your system. Do you want to proceed?", "Uninstall DDLC AfterDesk", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (res == DialogResult.Yes)
             {
                 RelaunchFromTemp(AskDeleteUserData());
@@ -71,7 +71,7 @@ namespace Uninstaller
             {
                 return false;
             }
-            var res = MessageBox.Show($"Do you also want to delete your DDLCDesktop settings, chat history and saved API key?\r\n\r\nThey are stored in {userDataDir}. Choose 'No' to keep them in case you install DDLCDesktop again.", "Delete User Data", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            var res = MessageBox.Show($"Do you also want to delete your DDLC AfterDesk settings, chat history and saved API key?\r\n\r\nThey are stored in {userDataDir}. Choose 'No' to keep them in case you install DDLC AfterDesk again.", "Delete User Data", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
             return res == DialogResult.Yes;
         }
 
@@ -104,7 +104,7 @@ namespace Uninstaller
             }
             catch (Win32Exception e) when (e.NativeErrorCode == ERROR_CANCELLED)
             {
-                MessageBox.Show("Uninstalling DDLCDesktop from this folder needs administrator permission, so nothing was removed.", "Uninstall Cancelled", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Uninstalling DDLC AfterDesk from this folder needs administrator permission, so nothing was removed.", "Uninstall Cancelled", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
 
             Environment.Exit(0);
@@ -125,7 +125,7 @@ namespace Uninstaller
             var res = MessageBox.Show($"Some files can only be removed with administrator permission:\r\n{error}\r\n\r\nContinue as administrator?", "Administrator Permission Needed", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (res != DialogResult.Yes)
             {
-                MessageBox.Show($"DDLCDesktop was only partly removed. Delete what is left in {installDir} to finish.", "Uninstall Incomplete", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show($"DDLC AfterDesk was only partly removed. Delete what is left in {installDir} to finish.", "Uninstall Incomplete", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -147,7 +147,7 @@ namespace Uninstaller
             }
             catch (Win32Exception e) when (e.NativeErrorCode == ERROR_CANCELLED)
             {
-                MessageBox.Show($"DDLCDesktop was only partly removed. Delete what is left in {installDir} to finish.", "Uninstall Incomplete", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show($"DDLC AfterDesk was only partly removed. Delete what is left in {installDir} to finish.", "Uninstall Incomplete", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 

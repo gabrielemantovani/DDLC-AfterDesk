@@ -34,7 +34,7 @@ impl Presenter for SoftbufferPresenter {
                 .set_outer_position(PhysicalPosition::new(g.x, g.y));
             let _ = self
                 .window
-                .request_inner_size(PhysicalSize::new(g.size, g.size));
+                .request_inner_size(PhysicalSize::new(g.width, g.height));
         }
         let (Some(w), Some(h)) = (
             NonZeroU32::new(pixels.width()),

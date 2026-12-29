@@ -15,6 +15,9 @@ impl Controller {
     /// Dispatches a pressed (enabled) button.
     pub fn press(&mut self, action: ButtonAction) {
         use ButtonAction as A;
+        if !matches!(action, A::ToggleMore | A::ToggleQuiet) {
+            self.more_open = false;
+        }
         match action {
             A::Close => self.close(),
             A::Quit => self.close(),
@@ -29,6 +32,24 @@ impl Controller {
                 PopupKind::ConfirmReset,
             ),
             A::ToggleInputMode => self.toggle_input_mode(),
+            A::ToggleMore => self.more_open = !self.more_open,
+            A::ToggleGroupMember(member) => self.toggle_group_member(member),
+            A::CallGroup => self.call_group(),
+            A::OpenScenes => self.open_scenes(),
+            A::Do(menu) => self.open_activities(menu),
+            A::RestartGame => self.restart_game(),
+            A::TakeBack => self.take_back(),
+            A::ToggleScores => self.toggle_scores(),
+            A::Draw => self.draw(),
+            A::DeclineDraw => self.decline_draw(),
+            A::Resign => self.show_popup("Do you want to resign this game?", &["Yes", "No"], PopupKind::ConfirmResign),
+            A::ShowGames => self.show_record(),
+            A::Perform => self.perform(),
+            A::PerformHerSong => self.perform_her_song(),
+            A::StopActivity => self.stop_activity(),
+            A::ScrollLog(steps) => {
+                self.scroll_log(steps);
+            }
             A::Open(page) => self.open_settings(page),
             A::BackToMain => self.show_main_menu(),
 
@@ -84,7 +105,28 @@ impl Controller {
                 self.update_presence(false);
                 self.save_config();
             }
-            A::StartPoem => self.start_poem(),
+            A::ToggleSongs => {
+                self.config.follow_music = !self.config.follow_music;
+                self.save_config();
+                if self.config.follow_music {
+                    self.show_message(
+                        "She now knows which song Spotify or another music player is playing. Only \
+                         the title and artist are sent, never the sound.",
+                    );
+                }
+            }
+            A::TogglePrivate => {
+                self.config.private_mode = !self.config.private_mode;
+                self.save_config();
+                self.show_message(if self.config.private_mode {
+                    "Private mode is on. Apart from Intellect-4, OpenRouter only uses services \
+                     that don't train on your messages. Keys, card numbers and private windows \
+                     are hidden."
+                } else {
+                    "Private mode is off. More free models can answer, but some may keep your \
+                     messages and train on them. Nothing is hidden from them."
+                });
+            }
             A::ForgetMemories => self.show_popup(
                 "Make every character forget what they remember about you? The chat history stays.",
                 &["Forget", "Cancel"],
@@ -92,6 +134,14 @@ impl Controller {
             ),
             A::ToggleQuiet => {
                 self.config.quiet_mode = !self.config.quiet_mode;
+                self.save_config();
+            }
+            A::ToggleAnimations => {
+                self.config.animations = !self.config.animations;
+                self.save_config();
+            }
+            A::ToggleTouch => {
+                self.config.touch = !self.config.touch;
                 self.save_config();
             }
             A::ToggleWindowControl => {
@@ -108,7 +158,6 @@ impl Controller {
             }
             A::CheckForUpdatesNow => self.check_for_updates_now(),
             A::OpenReleaseNotes => self.open_link(crate::services::updater::RELEASES_URL),
-            A::OpenDiscord => self.open_link(crate::services::DISCORD_INVITE),
             A::OpenModelList => self.open_link(crate::services::OPENROUTER_MODELS),
             A::SwitchCharacter(character) => self.switch_character(character),
             A::Edit(field) => self.begin_text_input(field),
@@ -118,6 +167,38 @@ impl Controller {
             A::InputClear => self.edit(EditCommand::Clear),
             A::InputCopy => self.copy_input(true),
             A::InputPaste => self.paste_input(),
+        }
+    }
+
+    fn toggle_group_member(&mut self, member: Character) {
+        let group = &mut self.config.group;
+        if group.contains(&member) {
+            group.retain(|c| *c != member);
+        } else {
+            group.push(member);
+        }
+        self.dismiss_visitors();
+        self.save_config();
+        // The page shows who is in it.
+        self.open_settings(super::SettingsPage::Group);
+    }
+
+    /// Leaves the settings. Returns whether something new can start right away.
+    pub(super) fn back_to_talking(&mut self) -> bool {
+        self.show_main_menu();
+        if self.phase == super::Phase::Talking {
+            self.dialogue.finish();
+        }
+        self.can_start_turn()
+    }
+
+    /// Has the group talk now, instead of from the next reply on.
+    fn call_group(&mut self) {
+        if self.back_to_talking() {
+            let group = self.config.group.clone();
+            self.begin_think(crate::ai::Interaction::Gather(group));
+        } else {
+            self.show_message("They will join in from the next reply on.");
         }
     }
 

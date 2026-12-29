@@ -51,7 +51,7 @@ impl UpdateCheck {
 }
 
 /// Where release notes for every version are.
-pub const RELEASES_URL: &str = "https://github.com/swzldev/DDLCDesktop/releases";
+pub const RELEASES_URL: &str = "https://github.com/gabrielemantovani/DDLCDesktop/releases";
 
 /// Passed by the updater after `recover`: the previous version was put back.
 const RESTORED_FLAG: &str = "--update-restored";
@@ -61,7 +61,7 @@ const RECOVERY_FAILED_FLAG: &str = "--update-recovery-failed";
 pub const RESTORED_MESSAGE: &str =
     "The last update didn't finish, so the previous version was restored.";
 pub const RECOVERY_FAILED_MESSAGE: &str =
-    "The last update didn't finish and couldn't be undone. Please reinstall DDLC Desktop.";
+    "The last update didn't finish and couldn't be undone. Please reinstall DDLC AfterDesk.";
 
 /// What the updater said about recovering an unfinished update, from this process's
 /// command line.

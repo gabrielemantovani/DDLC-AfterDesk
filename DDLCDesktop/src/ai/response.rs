@@ -8,19 +8,12 @@ use crate::character::profile::DEFAULT_POSE;
 use crate::history::ChatEntry;
 use crate::story::Line;
 
-/// Clothing style requested by the model.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Style {
-    #[default]
-    Normal,
-    Casual,
-}
-
 /// A successfully parsed reply.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Reply {
     pub lines: Vec<Line>,
-    pub style: Style,
+    /// The outfit she wears from now on, if the model gave one she has.
+    pub style: Option<&'static str>,
     pub actions: Vec<String>,
     /// New lasting facts about the user, and the numbers of remembered ones to drop.
     pub remember: Vec<String>,
@@ -35,7 +28,7 @@ impl Reply {
     /// Adds the rest of a reply that broke off.
     pub fn continue_with(&mut self, rest: Reply) {
         self.lines.extend(rest.lines);
-        self.style = rest.style;
+        self.style = rest.style.or(self.style);
         self.remember.extend(rest.remember);
         self.forget.extend(rest.forget);
         self.actions = rest.actions;
@@ -48,7 +41,10 @@ impl Reply {
         ) = (&mut self.history_entry, rest.history_entry)
         {
             sayings.extend(more);
-            (*expression, *pose, *style, *actions) = (e, p, s, a);
+            (*expression, *pose, *actions) = (e, p, a);
+            if !s.is_empty() {
+                *style = s;
+            }
         }
     }
 }
@@ -85,7 +81,8 @@ pub fn api_error(body: &str) -> Option<String> {
             message = format!("{message} [code {}]", code.to_string().trim_matches('"'));
         }
     }
-    Some(message)
+    // Google's come as indented JSON: one line for the log and the error story.
+    Some(message.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
 /// Extracts the model's text from a `v1/responses` body
@@ -173,11 +170,115 @@ fn item_visitor(item: &Value, character: Character) -> Option<Character> {
     Character::from_key(&speaker).filter(|&c| c != character)
 }
 
-/// The screen lines for one interaction object: one per page of its saying.
+/// Whether `text`, which has no quotes, is speech all the same: narration is about her.
+/// shortcut: only knows English pronouns, extend it if other languages lose their quotes.
+fn is_bare_speech(text: &str) -> bool {
+    let about_her = ["She ", "Her "].into_iter().chain(Character::ALL.map(|c| c.name()));
+    if text.starts_with('(') || about_her.into_iter().any(|start| text.starts_with(start)) {
+        return false;
+    }
+    let mut words = text.split(|c: char| !c.is_alphanumeric()).map(str::to_lowercase);
+    text.ends_with(['?', '!', '~'])
+        || words.any(|w| ["i", "me", "my", "you", "your", "we"].contains(&w.as_str()))
+}
+
+/// Where the JSON around a saying starts, if a model wrote it into the saying.
+const LEAKS: [&str; 5] = ["},", "\"}", "}]", "\":\"", "\":["];
+
+/// Names of the JSON's fields, which end up as sayings when a model loses track.
+const FIELDS: [&str; 9] = [
+    "interactions", "saying", "expression", "pose", "new_x", "new_scale", "style", "user_replies",
+    "actions",
+];
+
+/// Whether `text`, outside of quotes, is a slip of the model (`y`, `,`) and not narration.
+fn is_debris(text: &str) -> bool {
+    let text = text.trim();
+    let letters = text.chars().filter(|c| c.is_alphanumeric()).count();
+    // One character can be a word in other alphabets.
+    (letters < 2 && text.is_ascii() && !text.contains(['"', '.', '!', '?', '~']))
+        || FIELDS.contains(&text)
+}
+
+/// What one interaction object says.
+fn sayings(item: &Value, character: Character) -> Vec<String> {
+    let speaker = item_visitor(item, character).unwrap_or(character);
+    tidy(str_field(item, "saying").unwrap_or_default(), speaker)
+}
+
+/// [`tidy`] for a saying from the history, where the others' start with who says them. Old
+/// ones may have slips in them, which the models would copy.
+pub fn tidy_saying(saying: &str, character: Character) -> Vec<String> {
+    let guest = saying.split_once(" says: ").and_then(|(name, said)| {
+        Some((Character::ALL.into_iter().find(|c| c.name() == name)?, said))
+    });
+    match guest {
+        Some((guest, said)) if guest != character => {
+            tidy(said, guest).iter().map(|said| format!("{guest} says: {said}")).collect()
+        }
+        _ => tidy(saying, character),
+    }
+}
+
+/// `text` as `speaker` says it, written the way the game does. Models forget a quote, use
+/// asterisks or put speech and narration in one box; that becomes a box each.
+fn tidy(text: &str, speaker: Character) -> Vec<String> {
+    // Small models sometimes write the next interaction into this one.
+    let mut end = LEAKS.iter().filter_map(|leak| text.find(leak)).min().unwrap_or(text.len());
+    if text[end..].starts_with("\"}") {
+        end += 1; // That quote is hers.
+    }
+    // Who speaks is on screen already.
+    let mut said = text[..end]
+        .replace(&format!("{speaker} says: "), "")
+        .replace(['“', '”'], "\"")
+        .replace('…', "...")
+        .replace(" — ", "... ")
+        .replace('—', "--")
+        .replace('*', "")
+        .trim_matches(|c: char| c.is_whitespace() || "{}".contains(c))
+        .to_string();
+    if said.matches('"').count() == 1 {
+        if said.starts_with('"') {
+            said.push('"');
+        } else if said.ends_with('"') {
+            said.insert(0, '"');
+        }
+    } else if said.matches('"').count() % 2 == 1 && said.ends_with("\"\"") {
+        said.pop();
+    }
+    if let Some(end) = said.rfind('"').filter(|&end| end > 0 && said.starts_with('"'))
+        && said[end + 1..].contains(char::is_alphanumeric)
+        && is_debris(&said[end + 1..])
+    {
+        said.truncate(end + 1);
+    }
+    if said.is_empty() || said == "\"\"" || is_debris(&said) {
+        return Vec::new();
+    }
+    if !said.contains(['"', '\n']) && is_bare_speech(&said) {
+        said = format!("\"{said}\"");
+    }
+    // Speech is every other part. One that doesn't end like a sentence is a quote in a quote.
+    let parts: Vec<&str> = said.split('"').collect();
+    let ends = |s: &str| s.ends_with(['.', ',', '!', '?', '~', '-']);
+    let mut speech = parts.iter().skip(1).step_by(2);
+    if !said.starts_with('"') || parts.len() % 2 == 0 || !speech.all(|s| ends(s)) {
+        return vec![said];
+    }
+    let boxes = parts
+        .iter()
+        .enumerate()
+        .filter(|(i, part)| !part.trim().is_empty() && (i % 2 == 1 || !is_debris(part)));
+    boxes
+        .map(|(i, part)| if i % 2 == 1 { format!("\"{part}\"") } else { part.trim().to_string() })
+        .collect()
+}
+
+/// The screen lines for one interaction object: one per page of what it says.
 pub fn item_lines(item: &Value, character: Character) -> Vec<Line> {
     let visitor = item_visitor(item, character);
     let profile = visitor.unwrap_or(character).profile();
-    let saying = str_field(item, "saying").unwrap_or_default();
     let expression = str_field(item, "expression").unwrap_or_default();
     let pose = item_pose(item);
 
@@ -196,8 +297,9 @@ pub fn item_lines(item: &Value, character: Character) -> Vec<Line> {
     let new_x = place("new_x");
     let new_scale = place("new_scale");
 
-    pages(saying, PAGE_CHARS)
-        .into_iter()
+    sayings(item, character)
+        .iter()
+        .flat_map(|saying| pages(saying, PAGE_CHARS))
         .enumerate()
         .map(|(i, page)| Line {
             saying: page,
@@ -207,7 +309,6 @@ pub fn item_lines(item: &Value, character: Character) -> Vec<Line> {
             // Move or resize once, on the first page.
             new_x: (i == 0 && new_x != -1).then_some(new_x as i32),
             new_scale: (i == 0 && new_scale != -1).then_some(new_scale as i32),
-            offer_discord: false,
             speaker: visitor,
         })
         .collect()
@@ -383,18 +484,17 @@ pub fn parse_reply(json_text: &str, character: Character) -> Result<Reply, AiErr
         .ok_or(AiError::Unparseable)?;
 
     let mut lines = Vec::with_capacity(interactions.len());
-    let mut sayings = Vec::new();
+    let mut said = Vec::new();
     let mut last_expression = "neutral".to_string();
     let mut last_pose = "neutral".to_string();
 
     for item in interactions {
-        let saying = str_field(item, "saying").unwrap_or_default();
         let expression = str_field(item, "expression").unwrap_or_default();
-        if !saying.is_empty() {
-            // History keeps the whole saying; only the screen splits it into pages.
-            sayings.push(match item_visitor(item, character) {
+        // History keeps the whole saying; only the screen splits it into pages.
+        for saying in sayings(item, character) {
+            said.push(match item_visitor(item, character) {
                 Some(visitor) => format!("{visitor} says: {saying}"),
-                None => saying.to_string(),
+                None => saying,
             });
         }
         lines.extend(item_lines(item, character));
@@ -410,15 +510,23 @@ pub fn parse_reply(json_text: &str, character: Character) -> Result<Reply, AiErr
         last_pose = item_pose(item).to_string();
     }
 
-    let raw_style = str_field(&root, "style").unwrap_or("normal").to_string();
-    let style = if raw_style == "casual" {
-        Style::Casual
-    } else {
-        Style::Normal
-    };
+    let style = str_field(&root, "style").and_then(|name| character.outfit(name));
     let list = |key: &str| root.get(key).and_then(Value::as_array).into_iter().flatten();
     let strings = |key| list(key).filter_map(Value::as_str).map(String::from).collect();
-    let actions: Vec<String> = strings("actions");
+    // Called "actions" by models that remember older prompts.
+    let mut actions: Vec<String> = strings("user_replies");
+    if actions.is_empty() {
+        actions = strings("actions");
+    }
+    // Small models quote them, or run several together: `"Yes.","No."]}`.
+    let actions: Vec<String> = actions
+        .iter()
+        .flat_map(|action| action.split("\",\""))
+        .map(|action| action.trim_matches(|c: char| c.is_whitespace() || "\"[]{}".contains(c)))
+        .filter(|action| !action.is_empty())
+        .take(4)
+        .map(String::from)
+        .collect();
     let forget = list("forget").filter_map(|n| n.as_u64().map(|n| n as usize)).collect();
 
     Ok(Reply {
@@ -428,10 +536,10 @@ pub fn parse_reply(json_text: &str, character: Character) -> Result<Reply, AiErr
         forget,
         history_entry: ChatEntry::CharacterResponse {
             timestamp: crate::util::timestamp_now(),
-            sayings,
+            sayings: said,
             expression: last_expression,
             pose: last_pose,
-            style: raw_style,
+            style: style.unwrap_or_default().into(),
             actions: actions.clone(),
         },
         actions,
@@ -495,8 +603,23 @@ mod tests {
         );
         assert_eq!(line.new_x, Some(40));
         assert_eq!(line.new_scale, None);
-        assert_eq!(reply.style, Style::Casual);
+        assert_eq!(reply.style, Some("casual"));
+        let dressed = interpret(&body(&text.replace("casual", "summer")), Character::Monika);
+        assert_eq!(dressed.unwrap().unwrap().style, Some("summer"));
+        let unknown = interpret(&body(&text.replace("casual", "armour")), Character::Monika);
+        assert_eq!(unknown.unwrap().unwrap().style, None);
         assert_eq!(reply.actions, vec!["Wave", "Leave"]);
+    }
+
+    #[test]
+    fn the_users_answers_are_tidied() {
+        let json = json!({ "interactions": [{ "saying": "Hi" }],
+            "user_replies": ["\"Why do you ask?\"", "\"Yes.\",\"\"No, not \"now\"!\"]}", "\"\""] });
+        let reply = parse_reply(&json.to_string(), Character::Yuri).unwrap();
+        assert_eq!(reply.actions, ["Why do you ask?", "Yes.", "No, not \"now\"!"]);
+
+        let leaked = json!({ "saying": "\"Hm?\"},{expression\":\"smile\",\"saying\":\"\"It could" });
+        assert_eq!(sayings(&leaked, Character::Yuri), ["\"Hm?\""]);
     }
 
     #[test]
@@ -508,7 +631,7 @@ mod tests {
     #[test]
     fn openrouter_error_details_are_kept() {
         let body = json!({ "error": { "code": 429, "message": "Provider returned error",
-            "metadata": { "provider_name": "Chutes", "raw": "rate-limited upstream" } } });
+            "metadata": { "provider_name": "Chutes", "raw": "rate-limited\n  upstream" } } });
         assert_eq!(
             api_error(&body.to_string()).unwrap(),
             "Provider returned error (Chutes: rate-limited upstream) [code 429]"
@@ -574,6 +697,51 @@ mod tests {
         let reply = interpret(&body(text), Character::Yuri).unwrap().unwrap();
         let said: Vec<_> = reply.lines.iter().map(|line| line.saying.as_str()).collect();
         assert_eq!(said, ["One.", "Three."]);
+    }
+
+    #[test]
+    fn sayings_are_written_like_the_games() {
+        let said = |saying: &str| tidy(saying, Character::Sayori);
+        assert_eq!(said("\"Hi!"), ["\"Hi!\""]);
+        assert_eq!(said("“Well… *fine* — I guess—”"), ["\"Well... fine... I guess--\""]);
+        assert_eq!(
+            said("\"Hey!\" She turns away. \"Dummy.\""),
+            ["\"Hey!\"", "She turns away.", "\"Dummy.\""]
+        );
+        assert_eq!(said("\"Hey!\" She turns away."), ["\"Hey!\"", "She turns away."]);
+        // Speech without its quotes, and leftovers of the JSON.
+        assert_eq!(said("Jeez. I waited all day."), ["\"Jeez. I waited all day.\""]);
+        assert_eq!(said("What?!"), ["\"What?!\""]);
+        assert!(said("}").is_empty() && said("").is_empty());
+        for narration in ["Sayori looks at you.", "She smiles!", "The room goes quiet."] {
+            assert_eq!(said(narration), [narration]);
+        }
+        // Left alone: a quote within speech or narration, and nothing at all.
+        for whole in ["\"I said \"no\" to him.\"", "She mutters \"fine.\"", "\"Hi.\"", "\"...\"", "...", "\"I\""] {
+            assert_eq!(said(whole), [whole]);
+        }
+    }
+
+    /// Every one of these was on screen once.
+    #[test]
+    fn slips_of_the_models_are_not_shown() {
+        let said = |saying: &str| tidy(saying, Character::Yuri);
+        for slip in ["y", ",", "},", "}],", "\"\"}],", "new_scale", "interactions"] {
+            assert!(said(slip).is_empty(), "{slip}");
+        }
+        assert_eq!(said("\"Exactly that.\"y"), ["\"Exactly that.\""]);
+        assert_eq!(said("\"Exactly that\"y"), ["\"Exactly that\""]);
+        assert_eq!(said("\"I see.\"}],"), ["\"I see.\""]);
+        assert_eq!(said("It is yours.\"} ]}{"), ["\"It is yours.\""]);
+        assert_eq!(said("\"Cuddling?\"\""), ["\"Cuddling?\""]);
+        assert_eq!(said("Yuri says: \"Oh my.\""), ["\"Oh my.\""]);
+        assert_eq!(said("\"One.\" Yuri says: \"Two.\""), ["\"One.\"", "\"Two.\""]);
+
+        // The same in the history, seen by Monika.
+        let past = |saying: &str| tidy_saying(saying, Character::Monika);
+        assert_eq!(past("Yuri says: Yuri says: \"Oh.\"y"), ["Yuri says: \"Oh.\""]);
+        assert_eq!(past("\"Hi.\""), ["\"Hi.\""]);
+        assert!(past("y").is_empty());
     }
 
     #[test]
