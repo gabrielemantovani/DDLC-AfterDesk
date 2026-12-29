@@ -1480,6 +1480,7 @@ mod tests {
         assert_eq!(c.phase, Phase::AwaitingInput);
         assert_eq!(c.look.character, Character::Yuri, "Monika doesn't take over");
         assert_eq!((c.script.len(), c.actions.len()), (1, 1));
+        assert!(!c.recovering_from_error && !c.needs_awake);
 
         // An ordinary message that really fails still gets the error story.
         c.begin_think(Interaction::Click);
