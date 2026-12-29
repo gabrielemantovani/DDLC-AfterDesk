@@ -37,6 +37,7 @@ namespace Installer
             {
                 return;
             }
+            DownloadChessNetworks();
             CreateShortcuts();
             mf.NextPage();
         }
@@ -211,6 +212,23 @@ namespace Installer
                 MessageBox.Show("An error occurred while extracting game assets: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Application.Exit();
                 return false;
+            }
+        }
+
+        /// <summary>Optional: a failure is reported and the install carries on.</summary>
+        private void DownloadChessNetworks()
+        {
+            installStatusLabel.Text = "Downloading the Maia chess networks...";
+            string folder = Path.Combine(ctx.installPath, "assets", "chess");
+            Task<bool> download = Task.Run(() => MaiaNetworks.Download(folder));
+            while (!download.IsCompleted)
+            {
+                Application.DoEvents();
+                Thread.Sleep(50);
+            }
+            if (!download.Result)
+            {
+                MessageBox.Show("The Maia chess networks could not be downloaded. DDLC AfterDesk is installed and chess works without them.\r\n\r\nThe guide says how to add them by hand.", "Chess networks", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 

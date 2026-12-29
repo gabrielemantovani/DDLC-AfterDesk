@@ -4,9 +4,12 @@
 - [Choosing a model](#choosing-a-model)
 - [Characters](#characters)
 - [Things to do](#things-to-do)
+- [Chess](#chess)
+- [Easy to miss](#easy-to-miss)
 - [When they speak first](#when-they-speak-first)
 - [Memory and history](#memory-and-history)
-- [Outfits and chess networks](#outfits-and-chess-networks)
+- [Outfits](#outfits)
+- [Chess networks](#chess-networks)
 - [Privacy](#privacy)
 - [Troubleshooting](#troubleshooting)
 
@@ -52,8 +55,6 @@ Under **Settings > User** you can set your name, pronouns and language. To bring
 
 **Games** (**••• > Games**): chess, Pong, hangman, NOU, piano, 20 Questions, Truth or Dare and a shared story. In a group you choose who plays.
 
-**Chess** offers a normal game, the championship (candidates' matches, then a title match) and watching two club members play. **PGN** copies the game and opens the folder with all of them.
-
 **Poem:** pick words, or write it yourself.
 
 **Study:** 25 or 50 minutes during which the character stays quiet.
@@ -61,6 +62,42 @@ Under **Settings > User** you can set your name, pronouns and language. To bring
 **Scenes** (**••• > Group > Scenes**): club meeting, poem sharing, movie night, and an argument if Yuri and Natsuki are both there.
 
 **Music:** the soundtrack from your copy of the game, with play, skip, shuffle and volume.
+
+## Chess
+
+**••• > Games > Chess** offers three things: play, the championship, or watching two of them. Click a piece, then the square it goes to.
+
+| Opponent | Plays like Maia | Style |
+|---|---|---|
+| Monika | 1900 | The most careful |
+| Yuri | 1500 | Takes her time |
+| Natsuki | 1300 | Quick, and would rather lose than give in |
+| Sayori | 1100 | Overlooks the most, and keeps hoping |
+
+The numbers are the ratings of the people each network learnt from. They also overlook things on purpose, so do not read them as your opponent's real rating.
+
+- **Take back** works in a normal game, not in the championship.
+- **Offer draw** works on your turn. After a refusal, wait five moves.
+- A club member can offer you a draw, or resign a lost position.
+- In a group you choose whom to play.
+
+**Championship.** You play Sayori, then Natsuki, then Yuri. Each of these matches goes to whoever is ahead with at least 1½ points. The title match against Monika needs 2½ points from you; 2 are enough for her. Lose a match and you start again. As champion you defend the title against Monika, and 2 points keep it. Colours change every game. A game you leave is adjourned and goes on next time. **Scores** shows the table.
+
+Games are saved as PGN in the `Chess games` folder next to the app. **PGN** copies the current one, ready to paste into a chess site, and opens the folder.
+
+## Easy to miss
+
+- Right-click Monika or Yuri on the head, nose, hand or shoulder. Yuri gets used to it the more you do it.
+- Monika and Yuri have small habits that follow your clock: coffee, tea, reading, a candle late at night.
+- The piano plays from the keyboard: `A S D F G H J K L ;` are the white keys and `W E T Y U O P` the black ones.
+- With Monika, the piano also has **Play for me** and, if the soundtrack was installed, **Your Reality**.
+- Number keys pick a choice. The mouse wheel scrolls the history and the buttons.
+- In Pong the pointer stays on the board. Click or press Esc to pause.
+- They know New Year's Day, Valentine's Day, 22 September, Halloween, Christmas and New Year's Eve.
+- Tell them your birthday and they remember it. They also mark 7, 30, 100, 200 and 500 days since you first talked, every 1000 days, and each year.
+- Use **I'm off to...** and they ask how it went when you are back.
+- Each of them picks an outfit once a day. You can ask for another.
+- With both Yuri and Natsuki in the group, the scenes include an argument.
 
 ## When they speak first
 
@@ -73,13 +110,38 @@ Each of these uses a request. If your model costs money, turn on **••• > Q
 - **History** is the conversation, kept per character. **Reset** clears it.
 - **Memory** is a short list of facts about you that a character chose to keep. Reset does not clear it. Use **Settings > User > Forget memories**.
 
-## Outfits and chess networks
+## Outfits
 
-Releases do not include fan art or third-party networks, and the app works without them.
+Releases include no fan art, and the app does not download any. Everyone has the school uniform, and Yuri, Natsuki and Sayori have their casual clothes from your copy of the game.
 
-**Outfits:** put an outfit's sprites in a folder with its name under `assets\images\<character>\`. Ask the artist what their terms are before you share their work. [Credits](CREDITS.md) lists the names DDLC AfterDesk knows.
+1. Get an outfit, for example from the [DokiModding Archive](https://sites.google.com/view/dokimodding-archive/outfits). Terms belong to each artist, so read them.
+2. Make a folder `assets\images\<character>\<outfit>\` in the install folder, such as `DDLCDesktop\assets\images\monika\summer\`. The character is `monika`, `yuri`, `natsuki` or `sayori`.
+3. Put the sprites in it as 960 x 960 transparent PNGs, with the names below.
+4. Restart the app, then ask her to change.
 
-**Chess:** to make the opponent play more like a person, put `maia-1100.pb`, `maia-1300.pb`, `maia-1500.pb` and `maia-1900.pb` from [Maia Chess](https://github.com/CSSLab/maia-chess) (GPL-3.0) in `assets\chess`. Without them the built-in engine is used.
+The outfit folder must have one of the names in [Credits](CREDITS.md). Other names are ignored.
+
+| File | What it is |
+|---|---|
+| `1l.png`, `1r.png` | Left and right half of the body, arms down |
+| `2l.png`, `2r.png` | The same with the arm raised |
+| `3a.png`, `3b.png` and so on | Monika leaning forward, Sayori tapping her fingers (optional) |
+| `3.png` | Yuri turned, Natsuki with arms crossed (optional) |
+| `clip.png` | Something worn on the head, such as a hair clip (optional) |
+
+Downloads often use other file names or one image for the whole body, so you may have to rename or cut them. A file that is missing is replaced by the uniform's.
+
+**Reinstalling deletes the `assets` folder.** Copy your outfit folders somewhere else first. Updating from inside the app leaves them alone.
+
+## Chess networks
+
+The installer downloads four [Maia Chess](https://github.com/CSSLab/maia-chess) networks (GPL-3.0) and their licence from GitHub into `assets\chess`, and checks each file. If that fails, the rest still installs and chess uses the built-in engine.
+
+To add them by hand, for example after updating from an older version:
+
+1. Download `maia-1100.pb.gz`, `maia-1300.pb.gz`, `maia-1500.pb.gz` and `maia-1900.pb.gz` from the [maia_weights folder](https://github.com/CSSLab/maia-chess/tree/master/maia_weights).
+2. Unpack each one (7-Zip can do it) so that you have `maia-1100.pb` and so on.
+3. Put the four `.pb` files in `assets\chess` in the install folder and restart the app.
 
 ## Privacy
 

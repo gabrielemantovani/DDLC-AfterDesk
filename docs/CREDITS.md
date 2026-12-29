@@ -8,7 +8,7 @@
 
 ## Chess
 - Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings), CC0.
-- Optional networks: [Maia Chess](https://github.com/CSSLab/maia-chess), GPL-3.0. Not included in releases.
+- Networks: [Maia Chess](https://github.com/CSSLab/maia-chess), GPL-3.0. Not included in releases; the installer downloads them from their authors.
 
 ## Fan outfits (not included)
 From the [DokiModding Archive](https://sites.google.com/view/dokimodding-archive/outfits). Terms belong to each artist.

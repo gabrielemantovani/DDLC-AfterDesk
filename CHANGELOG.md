@@ -1,5 +1,10 @@
 # Changelog
 
+## 4.1.0 (2026-12-29)
+
+- The installer downloads the Maia chess networks from their authors and checks them. If that fails, it installs without them.
+- The README and guide say more about chess, outfits and things that are easy to miss.
+
 ## 4.0.1 (2026-12-29)
 
 The installer banner now says DDLC AfterDesk.
