@@ -1,5 +1,9 @@
 # Changelog
 
+## 4.0.1 (2026-12-29)
+
+The installer banner now says DDLC AfterDesk.
+
 ## 4.0.0 (2026-12-29): first DDLC AfterDesk release
 
 DDLC Desktop is now DDLC AfterDesk. Your settings, chats and saved keys carry over. The updater now checks this repository, and the Discord button is gone.
