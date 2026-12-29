@@ -2,7 +2,7 @@
 
 ## 4.0.0 (2026-12-29): first DDLC AfterDesk release
 
-DDLC Desktop is now DDLC AfterDesk. Settings, chats and saved keys carry over. The updater now follows this repository, and the Discord button is gone.
+DDLC Desktop is now DDLC AfterDesk. Your settings, chats and saved keys carry over. The updater now checks this repository, and the Discord button is gone.
 
 ### Together
 - Group conversations, visits from other members, and characters who speak first.

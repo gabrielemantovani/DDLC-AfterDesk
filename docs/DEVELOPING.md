@@ -53,4 +53,4 @@ cargo test
 
 ## Rules for game files
 
-Never commit anything from Doki Doki Literature Club, including screenshots or preview sheets made from its sprites. Do not add fan art or networks to a release without checking their licence.
+Never commit game files or sprite sheets. Screenshots of the running app, like those in `docs/screenshots`, are fine. Do not add fan art or networks to a release without checking their licence.

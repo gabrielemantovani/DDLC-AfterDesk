@@ -1,36 +1,52 @@
 <div align="center">
   <img src="./assets/logo-circle.png" alt="DDLC AfterDesk logo" height="180" />
   <h1>DDLC AfterDesk</h1>
-  <p><b>A DDLC fangame that lives on your desktop. Talk, play chess, study, or just keep each other company.</b></p>
+  <p><b>A DDLC fangame that lives on your desktop.</b></p>
 </div>
 
 > [!IMPORTANT]
 > DDLC AfterDesk is an unofficial fan project. It is not affiliated with or endorsed by Team Salvato.
 > *Doki Doki Literature Club* and its characters and assets are © Team Salvato.
-> Nothing from the game is included: the installer reads the files from your own copy.
+> The downloads contain no game files. The installer reads them from your own copy.
 > Please finish the game before you use DDLC AfterDesk. It is free at [ddlc.moe](https://ddlc.moe/) and contains spoilers and disturbing content.
 
-## What it does
+Monika, Sayori, Natsuki or Yuri sits on your desktop with the game's textbox, fonts, sounds and music. Talk to her, play something, study, or leave her there for company.
 
-**Company.** Monika, Sayori, Natsuki or Yuri sits on your desktop, with the game's textbox, fonts, sounds and music. You can call the others in and talk as a group.
+| Talking | Choosing a reply |
+|---|---|
+| ![Monika and the textbox](docs/screenshots/textbox.png) | ![Three reply choices](docs/screenshots/choices.png) |
 
-**Conversation.** Answer with the game-style choices or type your own. Replies are written by an AI model that you choose, including free ones and models running on your own computer. The characters remember facts about you, even after you reset a chat.
+## What you can do
 
-**Games.** These are played by the program itself, not guessed by a chat model:
+Type your own messages or pick from the game-style choices. An AI model that you choose writes the replies; there are free ones, and you can run one on your own computer. The characters remember facts about you, even after you reset a chat.
 
-- Chess, with draws, resigning, PGN files, two club members playing each other, and a club championship
+The program plays the games itself, so a chat model never has to guess a chess move:
+
+- chess, with draws, resigning, PGN files, games between two club members and a club championship
 - NOU, hangman, Pong, a piano and the poem game
 - 20 Questions, Truth or Dare and storytelling
 
-**Time together.** A study timer (25 or 50 minutes), scenes such as a club meeting or movie night, and a note of where you went when you say you are leaving.
+| Games | Chess |
+|---|---|
+| ![The list of games](docs/screenshots/games.png) | ![A chess game](docs/screenshots/chess.png) |
 
-**Small things.** Right-click to pat Monika or Yuri on the head, boop a nose or hold a hand. They blink, breathe, have habits of their own, and choose what to wear if you add outfits.
+| Poem game | Settings |
+|---|---|
+| ![Picking words for a poem](docs/screenshots/poem.png) | ![The settings row](docs/screenshots/settings.png) |
+
+You can call the other members over and talk as a group, or play NOU with all of them.
+
+![All four club members talking](docs/screenshots/group.png)
+
+![A game of NOU with all four](docs/screenshots/nou.png)
+
+There is also a study timer (25 or 50 minutes), scenes such as a club meeting or a movie night, and "I'm off to...", so they know where you went. Right-click Monika or Yuri to pat her head, boop her nose or hold her hand. They blink and breathe, have small habits, and pick what to wear if you add outfits.
 
 ## What you need
 
 - Windows 10 or 11
 - Your own copy of Doki Doki Literature Club
-- One of: a free [OpenRouter](https://openrouter.ai/) key, an OpenAI key, or a local OpenAI-compatible server such as LM Studio or Ollama
+- A free [OpenRouter](https://openrouter.ai/) key, an OpenAI key, or a local OpenAI-compatible server such as LM Studio or Ollama
 
 ## Install
 
@@ -41,9 +57,9 @@
 
 Your settings and chats are stored in `%APPDATA%\DDLCDesktop` and survive a reinstall.
 
-## Privacy in short
+## Privacy
 
-With an online model, your messages, your name and pronouns, recent history and remembered facts are sent to that service. With a local model they stay on your computer. **Private mode** is on by default and removes email addresses, keys and account or phone numbers before sending. It does not make a message secret. Details are in the [guide](docs/GUIDE.md#privacy).
+With an online model, your messages, your name and pronouns, recent history and remembered facts go to that service. With a local model they stay on your computer. Private mode is on by default and removes email addresses, keys and account or phone numbers before sending. It does not make a message secret. The [guide](docs/GUIDE.md#privacy) has the details.
 
 ## Documentation
 

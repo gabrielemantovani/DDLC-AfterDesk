@@ -75,7 +75,7 @@ Each of these uses a request. If your model costs money, turn on **••• > Q
 
 ## Outfits and chess networks
 
-Releases do not include fan art or third-party networks. DDLC AfterDesk works without them.
+Releases do not include fan art or third-party networks, and the app works without them.
 
 **Outfits:** put an outfit's sprites in a folder with its name under `assets\images\<character>\`. Ask the artist what their terms are before you share their work. [Credits](CREDITS.md) lists the names DDLC AfterDesk knows.
 
