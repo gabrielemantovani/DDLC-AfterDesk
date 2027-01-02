@@ -16,7 +16,7 @@ Monika, Sayori, Natsuki or Yuri sits on your desktop with the game's textbox, fo
 
 ## What AfterDesk adds
 
-It started from [DDLC Desktop](https://github.com/swzldev/DDLCDesktop) 3.1.0 by Max Tasker and keeps its desktop companion.
+It started from version 3.1.0 of [Max Tasker's desktop companion](https://github.com/swzldev/DDLCDesktop) and keeps what made it good.
 
 - **The whole club:** group chats with all four, and NOU with everyone.
 - **Chess:** four opponents at different Maia levels, named openings, a championship, watched games and PGN export.
@@ -81,7 +81,9 @@ There is also "I'm off to...", so they know where you went. Right-click Monika o
 3. Point it at your DDLC folder. Keep the install folder out of Program Files and OneDrive. It also downloads the [chess networks](docs/GUIDE.md#chess-networks) from GitHub.
 4. Follow the setup in the textbox.
 
-Your settings and chats are stored in `%APPDATA%\DDLCDesktop`, the same folder DDLC Desktop uses, and survive a reinstall.
+Your settings and chats are stored in `%APPDATA%\AfterDesk` and survive a reinstall.
+
+**Coming from 4.x?** The updater in those versions cannot install 5.0.0, so run the installer. Your settings, chats and keys are copied over and the old files are left as they were. The app now installs into an `AfterDesk` folder, so copy your outfit folders and `Chess games` from the old one if you want them.
 
 ## Privacy
 
@@ -96,4 +98,4 @@ With an online model, your messages, your name and pronouns, recent history and 
 
 ## Credits
 
-DDLC AfterDesk is a fork of [DDLC Desktop](https://github.com/swzldev/DDLCDesktop) by Max Tasker (swzldev), who made the original app, installer and updater. The code is under the [MIT licence](LICENSE.txt).
+DDLC AfterDesk started as a fork of [the project by Max Tasker (swzldev)](https://github.com/swzldev/DDLCDesktop), who made the original app, installer and updater. The code is under the [MIT licence](LICENSE.txt).

@@ -14,7 +14,8 @@ use crate::version::Version;
 
 /// Where releases are published. GitHub redirects renamed repositories, so an old name
 /// keeps working too.
-pub const DEFAULT_REPO: &str = "gabrielemantovani/DDLCDesktop";
+pub const NO_RELEASE: &str = "No AfterDesk releases found";
+pub const DEFAULT_REPO: &str = "gabrielemantovani/DDLC-AfterDesk";
 
 const API_TIMEOUT: Duration = Duration::from_secs(30);
 
@@ -24,7 +25,7 @@ const API_TIMEOUT: Duration = Duration::from_secs(30);
 pub struct RateLimited;
 
 impl RateLimited {
-    /// Exit code for a rate-limited check, read by DDLCDesktop (services/updater.rs).
+    /// Exit code for a rate-limited check, read by AfterDesk (services/updater.rs).
     pub const EXIT_CODE: u8 = 3;
 }
 
@@ -56,17 +57,17 @@ pub struct Asset {
 }
 
 impl Release {
-    /// The install package: `DDLCDesktop-v<version>.zip`, or failing that any
-    /// `DDLCDesktop-*.zip` asset.
+    /// The install package: `AfterDesk-v<version>.zip`, or failing that any
+    /// `AfterDesk-*.zip` asset.
     pub fn package(&self) -> Option<&Asset> {
-        let exact = format!("DDLCDesktop-{}.zip", self.version.tag());
+        let exact = format!("AfterDesk-{}.zip", self.version.tag());
         self.assets
             .iter()
             .find(|a| a.name.eq_ignore_ascii_case(&exact))
             .or_else(|| {
                 self.assets.iter().find(|a| {
                     let name = a.name.to_ascii_lowercase();
-                    name.starts_with("ddlcdesktop-") && name.ends_with(".zip")
+                    name.starts_with("afterdesk-") && name.ends_with(".zip")
                 })
             })
     }
@@ -83,7 +84,7 @@ pub struct GitHub {
 impl GitHub {
     pub fn new(repo: &str, local: Option<&Path>) -> Result<Self> {
         let client = Client::builder()
-            .user_agent(concat!("DDLCDesktop-Updater/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("AfterDesk-Updater/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(Duration::from_secs(15))
             // Downloads can take a while; API calls set their own timeout.
             .timeout(None)
@@ -149,8 +150,9 @@ impl GitHub {
     pub fn latest(&self, include_prerelease: bool) -> Result<Release> {
         self.releases()?
             .into_iter()
-            .find(|r| include_prerelease || !r.prerelease)
-            .with_context(|| format!("No releases found in {}", self.source()))
+            // Releases from before the rename hold nothing this can install.
+            .find(|r| (include_prerelease || !r.prerelease) && r.package().is_some())
+            .with_context(|| format!("{NO_RELEASE} in {}", self.source()))
     }
 
     pub fn release(&self, version: &Version) -> Result<Release> {
@@ -161,7 +163,7 @@ impl GitHub {
     }
 }
 
-/// The `DDLCDesktop-v<version>.zip` files in `dir`, as releases, newest first. A version
+/// The `AfterDesk-v<version>.zip` files in `dir`, as releases, newest first. A version
 /// with a pre-release part (`2.2.0-test.1`) counts as a pre-release.
 fn local_releases(dir: &Path) -> Result<Vec<Release>> {
     let entries = fs::read_dir(dir)
@@ -171,7 +173,7 @@ fn local_releases(dir: &Path) -> Result<Vec<Release>> {
         let entry = entry?;
         let name = entry.file_name().to_string_lossy().into_owned();
         let Some(version) = name
-            .strip_prefix("DDLCDesktop-")
+            .strip_prefix("AfterDesk-")
             .and_then(|rest| rest.strip_suffix(".zip"))
             .and_then(|v| Version::parse(v).ok())
         else {
@@ -274,11 +276,11 @@ mod tests {
     fn reads_a_local_releases_folder() {
         let dir = tempfile::tempdir().unwrap();
         for name in [
-            "DDLCDesktop-v2.1.0.zip",
-            "DDLCDesktop-v2.2.0-test.1.zip",
-            "DDLCDesktop-v2.1.5.zip",
+            "AfterDesk-v2.1.0.zip",
+            "AfterDesk-v2.2.0-test.1.zip",
+            "AfterDesk-v2.1.5.zip",
             "notes.txt",
-            "DDLCDesktop-latest.zip",
+            "AfterDesk-latest.zip",
         ] {
             fs::write(dir.path().join(name), b"zip").unwrap();
         }
@@ -304,8 +306,8 @@ mod tests {
     fn parses_releases_and_finds_package() {
         let json = r#"[
           {"tag_name":"v2.1.0","draft":false,"prerelease":false,"html_url":"h","assets":[
-            {"name":"DDLCD-OfflineInstaller-v2.1.0-x64.exe","browser_download_url":"a","size":1,"digest":null},
-            {"name":"DDLCDesktop-v2.1.0.zip","browser_download_url":"b","size":2,"digest":"sha256:ABCD"}]},
+            {"name":"AfterDesk-Installer-v2.1.0-x64.exe","browser_download_url":"a","size":1,"digest":null},
+            {"name":"AfterDesk-v2.1.0.zip","browser_download_url":"b","size":2,"digest":"sha256:ABCD"}]},
           {"tag_name":"v3.0.0","draft":true,"assets":[]},
           {"tag_name":"nightly","assets":[]},
           {"tag_name":"v1.0.0-beta","prerelease":true,"assets":[]}

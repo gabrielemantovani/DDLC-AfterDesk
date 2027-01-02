@@ -1,4 +1,4 @@
-//! DDLCDesktop updater: checks GitHub for new releases and installs them.
+//! AfterDesk updater: checks GitHub for new releases and installs them.
 //!
 //! * [`cli`]      – command-line arguments
 //! * [`commands`] – what each command does
@@ -54,7 +54,7 @@ fn main() -> ExitCode {
 
     if restart {
         // Tells the app what happened, so it can tell the user. These flags are read by
-        // DDLCDesktop (services/updater.rs).
+        // AfterDesk (services/updater.rs).
         let args: &[&str] = match recovering {
             false => &[],
             true if install.was_interrupted() => &["--update-recovery-failed"],
@@ -65,7 +65,7 @@ fn main() -> ExitCode {
     code
 }
 
-/// Starts DDLCDesktop again (the app quits when it hands over to the updater).
+/// Starts AfterDesk again (the app quits when it hands over to the updater).
 fn relaunch(install: &Install, args: &[&str]) {
     if !install.app_exe().is_file() {
         return;
@@ -78,6 +78,6 @@ fn relaunch(install: &Install, args: &[&str]) {
         return;
     }
     if let Err(e) = install.launch_app(args) {
-        eprintln!("Couldn't start DDLC AfterDesk: {e}");
+        eprintln!("Couldn't start AfterDesk: {e}");
     }
 }

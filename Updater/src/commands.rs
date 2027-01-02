@@ -20,7 +20,7 @@ use crate::version::Version;
 /// Releases before this use a different layout and can't be installed by the updater.
 const MIN_SUPPORTED: Version = Version::new(2, 0, 0);
 
-/// How long to wait for DDLCDesktop to close before giving up.
+/// How long to wait for AfterDesk to close before giving up.
 const APP_EXIT_TIMEOUT: Duration = Duration::from_secs(60);
 
 pub fn run(cli: Cli, install: &Install) -> Result<ExitCode> {
@@ -63,8 +63,8 @@ impl Updater<'_> {
     fn status(&self) -> Result<ExitCode> {
         let current = self.install.current_version();
         match &current {
-            Some(v) => println!("DDLC AfterDesk {v}"),
-            None => println!("DDLC AfterDesk (version unknown)"),
+            Some(v) => println!("AfterDesk {v}"),
+            None => println!("AfterDesk (version unknown)"),
         }
         println!("Installed in {}", self.install.dir().display());
 
@@ -82,7 +82,14 @@ impl Updater<'_> {
 
     fn check(&self, json: bool) -> Result<ExitCode> {
         let current = self.install.current_version();
-        let latest = self.github.latest(self.prerelease)?;
+        let latest = match self.github.latest(self.prerelease) {
+            Ok(latest) => latest,
+            // None yet is nothing to update to, not a failed check.
+            Err(e) if e.to_string().starts_with(crate::github::NO_RELEASE) => {
+                return Ok(ExitCode::SUCCESS);
+            }
+            Err(e) => return Err(e),
+        };
         let available = is_newer(&latest.version, current.as_ref());
 
         if json {
@@ -113,11 +120,11 @@ impl Updater<'_> {
         let current = self.install.current_version();
         let latest = self.github.latest(self.prerelease)?;
         if !is_newer(&latest.version, current.as_ref()) {
-            println!("DDLC AfterDesk is up to date ({}).", display(current.as_ref()));
+            println!("AfterDesk is up to date ({}).", display(current.as_ref()));
             return Ok(ExitCode::SUCCESS);
         }
         println!(
-            "Updating DDLC AfterDesk {} -> {}",
+            "Updating AfterDesk {} -> {}",
             display(current.as_ref()),
             latest.version
         );
@@ -209,7 +216,7 @@ impl Updater<'_> {
         }
         self.install.recover()?;
         println!(
-            "The last update didn't finish, so the previous version of DDLC AfterDesk was restored."
+            "The last update didn't finish, so the previous version of AfterDesk was restored."
         );
         Ok(ExitCode::SUCCESS)
     }
@@ -235,7 +242,7 @@ impl Updater<'_> {
     /// `args` in a copy started as administrator and returns its result. `None` means no
     /// elevation is needed and the command can go ahead here.
     ///
-    /// The elevated copy never gets `--restart`: DDLCDesktop is started again from this
+    /// The elevated copy never gets `--restart`: AfterDesk is started again from this
     /// process so it doesn't run as administrator.
     fn elevate_if_needed(&self, mut args: Vec<OsString>) -> Result<Option<ExitCode>> {
         if self.install.can_write() {
@@ -246,7 +253,7 @@ impl Updater<'_> {
             bail!("Can't write to {} even as administrator.", dir.display());
         }
         println!(
-            "Changing DDLC AfterDesk in {} needs administrator permission. Asking for it...",
+            "Changing AfterDesk in {} needs administrator permission. Asking for it...",
             dir.display()
         );
 
@@ -296,14 +303,14 @@ impl Updater<'_> {
             format!("older than the installed version ({current})")
         };
         match console::confirm(&format!(
-            "DDLC AfterDesk {version} is {what}. Install it anyway?"
+            "AfterDesk {version} is {what}. Install it anyway?"
         )) {
             Some(true) => Ok(true),
             Some(false) => {
                 println!("Cancelled.");
                 Ok(false)
             }
-            None => bail!("DDLC AfterDesk {version} is {what}. Use --yes to install it anyway."),
+            None => bail!("AfterDesk {version} is {what}. Use --yes to install it anyway."),
         }
     }
 
@@ -311,7 +318,7 @@ impl Updater<'_> {
         let version = &release.version;
         let Some(asset) = release.package() else {
             bail!(
-                "Release {} has no DDLC AfterDesk package to install (see {}).",
+                "Release {} has no AfterDesk package to install (see {}).",
                 version.tag(),
                 release.page
             );
@@ -337,14 +344,14 @@ impl Updater<'_> {
     /// Swaps the unpacked package into the install folder.
     fn finish(&self, package: &Package, version: &Version) -> Result<()> {
         self.install.wait_for_app_exit(APP_EXIT_TIMEOUT, || {
-            println!("Waiting for DDLC AfterDesk to close...")
+            println!("Waiting for AfterDesk to close...")
         })?;
         if self.install.recover()? {
             println!("The last update didn't finish, so it was undone first.");
         }
         println!("Installing...");
         self.install.apply(package, version)?;
-        println!("DDLC AfterDesk {version} installed.");
+        println!("AfterDesk {version} installed.");
         Ok(())
     }
 }
@@ -363,7 +370,7 @@ struct Staging(PathBuf);
 
 impl Staging {
     fn new(name: &str) -> Result<Self> {
-        let path = std::env::temp_dir().join(format!("DDLCDesktop-update-{name}"));
+        let path = std::env::temp_dir().join(format!("AfterDesk-update-{name}"));
         if path.exists() {
             fs::remove_dir_all(&path)
                 .with_context(|| format!("Couldn't clear {}", path.display()))?;

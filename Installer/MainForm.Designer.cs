@@ -72,7 +72,7 @@
             // 
             // pictureBox1
             // 
-            pictureBox1.BackgroundImage = Properties.Resources.ddlc_desktop_setupbanner;
+            pictureBox1.BackgroundImage = Properties.Resources.afterdesk_setupbanner;
             pictureBox1.BackgroundImageLayout = ImageLayout.Stretch;
             pictureBox1.Dock = DockStyle.Left;
             pictureBox1.Location = new Point(0, 0);
@@ -145,7 +145,7 @@
             FormBorderStyle = FormBorderStyle.FixedDialog;
             Icon = (Icon)resources.GetObject("$this.Icon");
             Name = "MainForm";
-            Text = "DDLC AfterDesk Installer";
+            Text = "AfterDesk Installer";
             ((System.ComponentModel.ISupportInitialize)pictureBox1).EndInit();
             panel1.ResumeLayout(false);
             panel2.ResumeLayout(false);

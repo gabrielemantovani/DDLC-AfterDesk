@@ -44,7 +44,7 @@
             label1.Name = "label1";
             label1.Size = new Size(341, 61);
             label1.TabIndex = 0;
-            label1.Text = "Please choose a location where DDLC AfterDesk will be installed.\r\n\r\nThen click 'Install' to begin the download process.\r\n";
+            label1.Text = "Please choose a location where AfterDesk will be installed.\r\n\r\nThen click 'Install' to begin the download process.\r\n";
             // 
             // panel1
             // 
@@ -93,7 +93,7 @@
             label2.Name = "label2";
             label2.Size = new Size(144, 15);
             label2.TabIndex = 4;
-            label2.Text = "DDLC AfterDesk install path:";
+            label2.Text = "AfterDesk install path:";
             // 
             // button1
             // 

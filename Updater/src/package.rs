@@ -1,4 +1,4 @@
-//! Unpacking release packages (`DDLCDesktop-v<version>.zip`).
+//! Unpacking release packages (`AfterDesk-v<version>.zip`).
 
 use std::fs::{self, File};
 use std::io;
@@ -132,17 +132,17 @@ mod tests {
     fn wrapped_package() {
         let dir = tempfile::tempdir().unwrap();
         let zip = dir.path().join("p.zip");
-        let app = format!("DDLCDesktop/{APP_EXE}");
+        let app = format!("AfterDesk/{APP_EXE}");
         make_zip(
             &zip,
             &[
                 (&app, b"app"),
-                ("DDLCDesktop/a.dll", b"a"),
+                ("AfterDesk/a.dll", b"a"),
                 ("README.txt", b"r"),
             ],
         );
         let pkg = extract(&zip, &dir.path().join("out")).unwrap();
-        assert_eq!(pkg.root, dir.path().join("out").join("DDLCDesktop"));
+        assert_eq!(pkg.root, dir.path().join("out").join("AfterDesk"));
         let mut files = pkg.files.clone();
         files.sort();
         assert_eq!(files, [PathBuf::from(APP_EXE), PathBuf::from("a.dll")]);

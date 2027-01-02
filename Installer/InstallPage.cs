@@ -12,7 +12,7 @@ namespace Installer
         private readonly InstallerContext ctx;
 
         public string Title => "Installing";
-        public string Description => "DDLC AfterDesk is installing...";
+        public string Description => "AfterDesk is installing...";
         public ButtonLayout ButtonLayout => ButtonLayout.BackNext;
 
         public bool CanButtonRight() => false;
@@ -58,13 +58,15 @@ namespace Installer
             Application.DoEvents();
             try
             {
+                // Outfits the user added are put back after the game's files.
+                GameAssets.KeepOutfits(assetsFolder, Path.Combine(ctx.installPath, "kept-outfits"));
                 Directory.Delete(assetsFolder, true);
                 return true;
             }
             catch (UnauthorizedAccessException ex)
             {
-                // The options page takes the folder DDLCDesktop is installed in, not the
-                // DDLCDesktop folder itself.
+                // The options page takes the folder AfterDesk is installed in, not the
+                // AfterDesk folder itself.
                 string problem = $"The game assets from an earlier install can't be replaced without administrator permission:\r\n{assetsFolder}\r\n\r\n({ex.Message})";
                 bool restarted = Elevation.OfferRestart(problem, ctx.ToArgs(InstallerContext.OptionsPage, installFolder: Path.GetDirectoryName(ctx.installPath)));
                 if (!restarted)
@@ -159,50 +161,13 @@ namespace Installer
                 installProgress.Value = 2;
                 Application.DoEvents();
 
-                // Run on images.rpa
-                string ddlcGameFolder = Path.Combine(ctx.ddlcFolder, "game");
-                foreach (string rpaFile in AssetsPage.RequiredRpas)
+                string assetsFolder = Path.Combine(ctx.installPath, "assets");
+                GameAssets.Extract(rpaExtractPath, Path.Combine(ctx.ddlcFolder, "game"), assetsFolder, AssetsPage.RequiredRpas, () =>
                 {
-                    string path = Path.Combine(ddlcGameFolder, rpaFile);
-                    if (File.Exists(path))
-                    {
-                        RunRPAExtract(path);
-                    }
-                    else
-                    {
-                        throw new FileNotFoundException("Could not find RPA file: " + rpaFile);
-                    }
                     installProgress.Value++;
                     Application.DoEvents();
-                }
-
-                string imagesRpaPath = Path.Combine(ddlcGameFolder, "images.rpa");
-
-                string imagesFolder = Path.Combine(ddlcGameFolder, "images");
-                string guiFolder = Path.Combine(ddlcGameFolder, "gui");
-                string sfxFolder = Path.Combine(ddlcGameFolder, "sfx");
-                string bgmFolder = Path.Combine(ddlcGameFolder, "bgm");
-                if (!Directory.Exists(imagesFolder) ||
-                    !Directory.Exists(guiFolder) ||
-                    !Directory.Exists(sfxFolder) ||
-                    !Directory.Exists(bgmFolder))
-                {
-                    throw new Exception("RPA extraction did not produce expected folders.");
-                }
-
-                // Move extracted folders to installation directory (RemoveOldAssets
-                // already deleted the previous ones)
-                string assetsFolder = Path.Combine(ctx.installPath, "assets");
-                Directory.CreateDirectory(assetsFolder);
-
-                string destImagesFolder = Path.Combine(assetsFolder, "images");
-                string destGuiFolder = Path.Combine(assetsFolder, "gui");
-                string destSfxFolder = Path.Combine(assetsFolder, "sfx");
-                string destBgmFolder = Path.Combine(assetsFolder, "bgm");
-                FolderMove.Move(imagesFolder, destImagesFolder);
-                FolderMove.Move(guiFolder, destGuiFolder);
-                FolderMove.Move(sfxFolder, destSfxFolder);
-                FolderMove.Move(bgmFolder, destBgmFolder);
+                });
+                GameAssets.RestoreOutfits(assetsFolder, Path.Combine(ctx.installPath, "kept-outfits"));
                 installProgress.Value = 6;
                 Application.DoEvents();
                 return true;
@@ -228,29 +193,7 @@ namespace Installer
             }
             if (!download.Result)
             {
-                MessageBox.Show("The Maia chess networks could not be downloaded. DDLC AfterDesk is installed and chess works without them.\r\n\r\nThe guide says how to add them by hand.", "Chess networks", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            }
-        }
-
-        private void RunRPAExtract(string rpaPath)
-        {
-            ProcessStartInfo startInfo = new()
-            {
-                FileName = Path.Combine(ctx.installPath, "rpaExtract.exe"),
-                Arguments = $"\"{rpaPath}\"",
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                RedirectStandardInput = true,
-            };
-            using Process process = Process.Start(startInfo)!;
-            process.StandardInput.WriteLine();
-            process.WaitForExit();
-            if (process.ExitCode != 0)
-            {
-                string errorOutput = process.StandardError.ReadToEnd();
-                throw new Exception("RPA extraction failed: " + errorOutput);
+                MessageBox.Show("The Maia chess networks could not be downloaded. AfterDesk is installed and chess works without them.\r\n\r\nThe guide says how to add them by hand.", "Chess networks", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 
@@ -260,11 +203,11 @@ namespace Installer
             try
             {
                 // Get paths
-                string executablePath = Path.Combine(ctx.installPath, "DDLCDesktop.exe");
+                string executablePath = Path.Combine(ctx.installPath, "AfterDesk.exe");
                 string desktopPath = Environment.GetFolderPath(Environment.SpecialFolder.Desktop);
-                // Start Menu\Programs\DDLCDesktop (the uninstaller removes this folder)
+                // Start Menu\Programs\AfterDesk (the uninstaller removes this folder)
                 string startMenuPath = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.Programs), "DDLCDesktop");
+                    Environment.GetFolderPath(Environment.SpecialFolder.Programs), "AfterDesk");
 
                 // Create shortcuts using Shell.Link COM object
                 dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
@@ -274,7 +217,7 @@ namespace Installer
                     dynamic shortcut = shell.CreateShortcut(shortcutPath);
                     shortcut.TargetPath = executablePath;
                     shortcut.WorkingDirectory = ctx.installPath;
-                    shortcut.Description = "DDLC AfterDesk";
+                    shortcut.Description = "AfterDesk";
                     shortcut.IconLocation = executablePath;
                     shortcut.Save();
                     Marshal.FinalReleaseComObject(shortcut);
@@ -282,17 +225,24 @@ namespace Installer
 
                 // Shortcuts from before the rename.
                 File.Delete(Path.Combine(desktopPath, "DDLC Desktop.lnk"));
-                if (Directory.Exists(startMenuPath))
-                    File.Delete(Path.Combine(startMenuPath, "DDLC Desktop.lnk"));
+                File.Delete(Path.Combine(desktopPath, "AfterDesk.lnk"));
+                string oldStartMenu = Path.Combine(Path.GetDirectoryName(startMenuPath)!, "DDLCDesktop");
+                if (Directory.Exists(oldStartMenu))
+                {
+                    File.Delete(Path.Combine(oldStartMenu, "DDLC Desktop.lnk"));
+                    File.Delete(Path.Combine(oldStartMenu, "AfterDesk.lnk"));
+                    if (!Directory.EnumerateFileSystemEntries(oldStartMenu).Any())
+                        Directory.Delete(oldStartMenu);
+                }
 
                 if (ctx.createDesktopShortcut)
                 {
-                    CreateShortcut(Path.Combine(desktopPath, "DDLC AfterDesk.lnk"));
+                    CreateShortcut(Path.Combine(desktopPath, "AfterDesk.lnk"));
                 }
                 if (ctx.createStartMenuShortcut)
                 {
                     Directory.CreateDirectory(startMenuPath);
-                    CreateShortcut(Path.Combine(startMenuPath, "DDLC AfterDesk.lnk"));
+                    CreateShortcut(Path.Combine(startMenuPath, "AfterDesk.lnk"));
                 }
 
                 Marshal.FinalReleaseComObject(shell);

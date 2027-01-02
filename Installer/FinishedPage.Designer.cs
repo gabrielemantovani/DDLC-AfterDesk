@@ -30,7 +30,8 @@
         {
             label1 = new Label();
             panel1 = new Panel();
-            startDDLCDesktop = new CheckBox();
+            linkLabel1 = new LinkLabel();
+            startAfterDesk = new CheckBox();
             panel1.SuspendLayout();
             SuspendLayout();
             // 
@@ -40,11 +41,12 @@
             label1.Name = "label1";
             label1.Size = new Size(341, 19);
             label1.TabIndex = 0;
-            label1.Text = "If you have any problems, open an issue on the GitHub page.\r\n\r\n";
+            label1.Text = "If you have any problems, feel free to join the discord server.\r\n\r\n";
             // 
             // panel1
             // 
-            panel1.Controls.Add(startDDLCDesktop);
+            panel1.Controls.Add(linkLabel1);
+            panel1.Controls.Add(startAfterDesk);
             panel1.Controls.Add(label1);
             panel1.Dock = DockStyle.Fill;
             panel1.Location = new Point(0, 0);
@@ -52,17 +54,27 @@
             panel1.Size = new Size(432, 243);
             panel1.TabIndex = 1;
             // 
-            // startDDLCDesktop
+            // linkLabel1
             // 
-            startDDLCDesktop.AutoSize = true;
-            startDDLCDesktop.Checked = true;
-            startDDLCDesktop.CheckState = CheckState.Checked;
-            startDDLCDesktop.Location = new Point(13, 128);
-            startDDLCDesktop.Name = "startDDLCDesktop";
-            startDDLCDesktop.Size = new Size(126, 19);
-            startDDLCDesktop.TabIndex = 5;
-            startDDLCDesktop.Text = "Start DDLC AfterDesk";
-            startDDLCDesktop.UseVisualStyleBackColor = true;
+            linkLabel1.AutoSize = true;
+            linkLabel1.Location = new Point(13, 35);
+            linkLabel1.Name = "linkLabel1";
+            linkLabel1.Size = new Size(125, 15);
+            linkLabel1.TabIndex = 6;
+            linkLabel1.TabStop = true;
+            linkLabel1.Text = "discord.gg/9fGzjwsUR7";
+            // 
+            // startAfterDesk
+            // 
+            startAfterDesk.AutoSize = true;
+            startAfterDesk.Checked = true;
+            startAfterDesk.CheckState = CheckState.Checked;
+            startAfterDesk.Location = new Point(13, 128);
+            startAfterDesk.Name = "startAfterDesk";
+            startAfterDesk.Size = new Size(126, 19);
+            startAfterDesk.TabIndex = 5;
+            startAfterDesk.Text = "Start AfterDesk";
+            startAfterDesk.UseVisualStyleBackColor = true;
             // 
             // FinishedPage
             // 
@@ -80,6 +92,7 @@
 
         private Label label1;
         private Panel panel1;
-        private CheckBox startDDLCDesktop;
+        private LinkLabel linkLabel1;
+        private CheckBox startAfterDesk;
     }
 }

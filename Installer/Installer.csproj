@@ -6,21 +6,21 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
-    <ApplicationIcon>Resources\ddlc-desktop-gamelogo.ico</ApplicationIcon>
+    <ApplicationIcon>Resources\afterdesk-gamelogo.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>
-    <None Remove="Resources\Private\DDLCDesktop.zip" />
+    <None Remove="Resources\Private\AfterDesk.zip" />
     <None Remove="Resources\rpaExtract.exe" />
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Resources\ddlc-desktop-gamelogo.ico" />
+    <Content Include="Resources\afterdesk-gamelogo.ico" />
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Resources\Private\DDLCDesktop.zip" />
+    <EmbeddedResource Include="Resources\Private\AfterDesk.zip" />
     <EmbeddedResource Include="Resources\rpaExtract.exe" />
   </ItemGroup>
 

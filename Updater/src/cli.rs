@@ -11,11 +11,11 @@ use crate::github::DEFAULT_REPO;
 #[command(
     name = "Updater",
     version,
-    about = "Installs and updates DDLC AfterDesk from its GitHub releases.",
+    about = "Installs and updates AfterDesk from its GitHub releases.",
     after_help = "With no command, shows the installed and latest versions."
 )]
 pub struct Cli {
-    /// DDLCDesktop's install folder [default: this updater's folder]
+    /// AfterDesk's install folder [default: this updater's folder]
     #[arg(long, global = true, value_name = "DIR")]
     pub dir: Option<PathBuf>,
 
@@ -24,7 +24,7 @@ pub struct Cli {
     pub repo: String,
 
     /// Use the release zips in this folder instead of GitHub, for testing updates without
-    /// publishing a release. Name them DDLCDesktop-v<version>.zip
+    /// publishing a release. Name them AfterDesk-v<version>.zip
     #[arg(long, global = true, value_name = "DIR", env = "DDLC_UPDATER_RELEASES")]
     pub releases_dir: Option<PathBuf>,
 
@@ -32,7 +32,7 @@ pub struct Cli {
     #[arg(long, global = true)]
     pub prerelease: bool,
 
-    /// Start DDLCDesktop when finished, whether or not anything was installed
+    /// Start AfterDesk when finished, whether or not anything was installed
     #[arg(long, global = true)]
     pub restart: bool,
 
@@ -77,7 +77,7 @@ pub enum Command {
     /// List the releases that can be installed
     List,
 
-    /// Undo an update that stopped partway through (DDLCDesktop runs this when it finds
+    /// Undo an update that stopped partway through (AfterDesk runs this when it finds
     /// one)
     Recover,
 }

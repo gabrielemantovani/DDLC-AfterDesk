@@ -6,7 +6,7 @@ namespace Installer
     {
         /// <summary>
         /// Moves a folder like <see cref="Directory.Move"/>, but also works across drives
-        /// (e.g. DDLC in a Steam library on D: and DDLCDesktop installed on C:), where it
+        /// (e.g. DDLC in a Steam library on D: and AfterDesk installed on C:), where it
         /// copies everything and then deletes the source.
         /// </summary>
         public static void Move(string source, string destination)

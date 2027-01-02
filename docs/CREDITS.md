@@ -1,10 +1,13 @@
 # Credits and licences
 
 ## Code
-[DDLC Desktop](https://github.com/swzldev/DDLCDesktop) by Max Tasker (swzldev), and the changes in this fork: [MIT](../LICENSE.txt).
+[The original project](https://github.com/swzldev/DDLCDesktop) by Max Tasker (swzldev), and the changes in this fork: [MIT](../LICENSE.txt).
 
 ## Game
 *Doki Doki Literature Club* © Team Salvato. No game files are distributed. See their [IP guidelines](https://teamsalvato.com/ip-guidelines).
+
+## Installer
+`rpaExtract.exe` unpacks the archives of your copy of the game. It is a Python program bundled with PyInstaller around [unrpa](https://github.com/Lattyware/unrpa) by Lattyware, GPL-3.0. It came with the original project, without the source of its small wrapper.
 
 ## Chess
 - Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings), CC0.

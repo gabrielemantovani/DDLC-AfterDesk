@@ -1,4 +1,4 @@
-//! `manifest.json` in the install directory records the installed version. DDLCDesktop
+//! `manifest.json` in the install directory records the installed version. AfterDesk
 //! writes it on every start; the updater writes it after installing.
 
 use std::fs;

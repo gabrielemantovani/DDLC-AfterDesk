@@ -1,5 +1,19 @@
 # Changelog
 
+## 5.0.0 (2027-01-02)
+
+**If you have 4.x, run the installer.** Its updater cannot install this version.
+
+- The old name is gone from the app: `AfterDesk.exe`, data in `%APPDATA%\AfterDesk`, new names for saved keys, startup entry and shortcuts. Settings, chats and keys are copied over the first time, and the old folder is left as it was.
+- The app installs into an `AfterDesk` folder. Copy outfit folders and `Chess games` from the old one if you want them.
+- A Discord button in the settings and on the installer's last page.
+- Releases come with `SHA256SUMS.txt`.
+- A rule above every mood: talk of suicide or self-harm is taken seriously and pointed to real help.
+- Setup says that the default free model may train on messages.
+- Replies are no longer written to `log.txt`.
+- The installer works on copies of the game's archives, and reinstalling keeps added outfits.
+- The uninstaller says that chess games and outfits go with the folder.
+
 ## 4.1.0 (2026-12-29)
 
 - The installer downloads the Maia chess networks from their authors and checks them. If that fails, it installs without them.
@@ -11,7 +25,7 @@ The installer banner now says DDLC AfterDesk.
 
 ## 4.0.0 (2026-12-29): first DDLC AfterDesk release
 
-DDLC Desktop is now DDLC AfterDesk. Your settings, chats and saved keys carry over. The updater now checks this repository, and the Discord button is gone.
+The app is now called DDLC AfterDesk. Your settings, chats and saved keys carry over. The updater now checks this repository, and the Discord button is gone.
 
 ### Together
 - Group conversations, visits from other members, and characters who speak first.

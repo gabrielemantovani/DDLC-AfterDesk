@@ -1,4 +1,4 @@
-//! The DDLCDesktop install directory: reading what's installed, swapping in a new
+//! The AfterDesk install directory: reading what's installed, swapping in a new
 //! package (with rollback), and relaunching the app.
 //!
 //! Applying an update happens in two steps, both inside `.update-backup/`:
@@ -10,7 +10,7 @@
 //!
 //! If a step fails, the swapped files are put back. If the updater is killed or the
 //! computer turns off during step 2, the journal is left behind; [`Install::recover`]
-//! reads it and puts the old files back (DDLCDesktop runs it at its next start).
+//! reads it and puts the old files back (AfterDesk runs it at its next start).
 //! Deleting the journal is what makes an update final.
 //!
 //! Moving (rather than overwriting) also works for the updater's own executable while
@@ -30,16 +30,16 @@ use crate::package::Package;
 use crate::version::Version;
 
 pub const APP_EXE: &str = if cfg!(windows) {
-    "DDLCDesktop.exe"
+    "AfterDesk.exe"
 } else {
-    "DDLCDesktop"
+    "AfterDesk"
 };
 
 const BACKUP_DIR: &str = ".update-backup";
 /// Inside the backup folder: the update's record of what it has swapped so far. The app
 /// looks for it too (`services/updater.rs`), so keep the name in step.
 const JOURNAL: &str = "journal";
-const JOURNAL_HEADER: &str = "DDLCDesktop update journal 1";
+const JOURNAL_HEADER: &str = "AfterDesk update journal 1";
 /// Inside the backup folder: new files waiting to be swapped in.
 const NEW: &str = "new";
 /// Inside the backup folder: the installed files that were swapped out.
@@ -62,7 +62,7 @@ impl Install {
     }
 
     /// The install directory to use when none is given: the updater's own folder when
-    /// DDLCDesktop is installed there, otherwise the current directory (the app starts
+    /// AfterDesk is installed there, otherwise the current directory (the app starts
     /// the updater from its install folder).
     pub fn locate() -> Self {
         let looks_installed =
@@ -150,7 +150,7 @@ impl Install {
         is_locked(&self.app_exe())
     }
 
-    /// Waits up to `timeout` for DDLCDesktop to exit, calling `waiting` once if it has to.
+    /// Waits up to `timeout` for AfterDesk to exit, calling `waiting` once if it has to.
     pub fn wait_for_app_exit(&self, timeout: Duration, waiting: impl FnOnce()) -> Result<()> {
         if !self.is_app_running() {
             return Ok(());
@@ -159,7 +159,7 @@ impl Install {
         let start = Instant::now();
         while self.is_app_running() {
             if start.elapsed() > timeout {
-                bail!("DDLC AfterDesk is still running. Close it and try again.");
+                bail!("AfterDesk is still running. Close it and try again.");
             }
             thread::sleep(Duration::from_millis(250));
         }
@@ -291,7 +291,7 @@ impl Install {
             .context("Couldn't record the new version in manifest.json")
     }
 
-    /// Starts DDLCDesktop, detached from this process.
+    /// Starts AfterDesk, detached from this process.
     pub fn launch_app(&self, args: &[&str]) -> io::Result<()> {
         let mut cmd = Command::new(self.app_exe());
         cmd.args(args)

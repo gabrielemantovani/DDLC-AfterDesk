@@ -1,8 +1,8 @@
 [package]
 name = "ddlc-updater"
-version = "4.1.0"
+version = "5.0.0"
 edition = "2024"
-description = "Installs and updates DDLCDesktop from its GitHub releases."
+description = "Installs and updates AfterDesk from its GitHub releases."
 license = "MIT"
 publish = false
 

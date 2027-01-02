@@ -30,7 +30,7 @@ namespace Installer
         /// </summary>
         public static bool CanWrite(string folder)
         {
-            string probe = Path.Combine(folder, ".ddlcdesktop-write-test-" + Guid.NewGuid().ToString("N"));
+            string probe = Path.Combine(folder, ".afterdesk-write-test-" + Guid.NewGuid().ToString("N"));
             try
             {
                 Directory.CreateDirectory(probe);

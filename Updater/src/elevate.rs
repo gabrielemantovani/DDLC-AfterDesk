@@ -3,7 +3,7 @@
 //!
 //! Only the install itself runs elevated, in its own console window. The original
 //! (non-elevated) updater waits for it and then does anything that should keep normal
-//! rights, such as starting DDLCDesktop again.
+//! rights, such as starting AfterDesk again.
 
 use std::ffi::OsString;
 
@@ -49,7 +49,7 @@ pub fn run_elevated(args: &[OsString]) -> Result<u32> {
     if unsafe { ShellExecuteExW(&mut info) } == 0 {
         let err = io::Error::last_os_error();
         if err.raw_os_error() == Some(ERROR_CANCELLED as i32) {
-            bail!("Administrator permission was refused, so DDLC AfterDesk couldn't be updated.");
+            bail!("Administrator permission was refused, so AfterDesk couldn't be updated.");
         }
         return Err(err).context("Couldn't restart the updater as administrator");
     }
@@ -121,8 +121,8 @@ mod tests {
         assert_eq!(quote("install"), "install");
         assert_eq!(quote(""), "\"\"");
         assert_eq!(
-            quote(r"C:\Program Files\DDLCDesktop"),
-            r#""C:\Program Files\DDLCDesktop""#
+            quote(r"C:\Program Files\AfterDesk"),
+            r#""C:\Program Files\AfterDesk""#
         );
         assert_eq!(quote(r"C:\My Games\"), r#""C:\My Games\\""#);
         assert_eq!(quote(r#"say "hi""#), r#""say \"hi\"""#);

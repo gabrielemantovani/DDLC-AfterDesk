@@ -8,14 +8,18 @@ namespace Uninstaller
     internal static class UninstallHelper
     {
         private const string RUN_KEY = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        private const string APP_NAME = "DDLCDesktop";
+        private const string APP_NAME = "AfterDesk";
 
-        /// <summary>Where the app keeps settings, chat history and logs (%APPDATA%\DDLCDesktop).</summary>
+        /// <summary>Where the app keeps settings, chat history and logs (%APPDATA%\AfterDesk).</summary>
         public static string UserDataDir =>
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), APP_NAME);
 
+        /// <summary>The same folder under the app's old name, which is copied, not moved.</summary>
+        private static string OldUserDataDir =>
+            Path.Combine(Path.GetDirectoryName(UserDataDir)!, "DDLCDesktop");
+
         /// <summary>Whether there is anything of the user's to offer deleting.</summary>
-        public static bool HasUserData => Directory.Exists(UserDataDir) || HasSavedApiKey();
+        public static bool HasUserData => Directory.Exists(UserDataDir) || Directory.Exists(OldUserDataDir) || HasSavedApiKey();
 
         public static void Uninstall(string installPath, bool deleteUserData)
         {
@@ -28,6 +32,10 @@ namespace Uninstaller
                 {
                     Directory.Delete(UserDataDir, recursive: true);
                 }
+                if (Directory.Exists(OldUserDataDir))
+                {
+                    Directory.Delete(OldUserDataDir, recursive: true);
+                }
                 DeleteApiKey();
             }
         }
@@ -38,7 +46,7 @@ namespace Uninstaller
         /// </summary>
         public static bool CanModify(string folder)
         {
-            string probe = Path.Combine(folder, ".ddlcdesktop-uninstall-test-" + Guid.NewGuid().ToString("N"));
+            string probe = Path.Combine(folder, ".afterdesk-uninstall-test-" + Guid.NewGuid().ToString("N"));
             try
             {
                 File.WriteAllText(probe, "");
@@ -53,12 +61,12 @@ namespace Uninstaller
 
         /// <summary>
         /// The app keeps the API key in Windows Credential Manager under this name
-        /// (DDLCDesktop's secrets.rs: user "api_key", service "DDLCDesktop").
+        /// (AfterDesk's secrets.rs: user "api_key", service "AfterDesk").
         /// </summary>
-        private const string API_KEY_CREDENTIAL = "api_key.DDLCDesktop";
-        /// <summary>The Gemini backup key, if one was set.</summary>
-        private const string VISION_KEY_CREDENTIAL = "vision_key.DDLCDesktop";
-        private const string GROQ_KEY_CREDENTIAL = "groq_key.DDLCDesktop";
+        private const string API_KEY_CREDENTIAL = "api_key.AfterDesk";
+        /// <summary>The Gemini key backup, if one was set.</summary>
+        private const string VISION_KEY_CREDENTIAL = "vision_key.AfterDesk";
+        private const string GROQ_KEY_CREDENTIAL = "groq_key.AfterDesk";
         private const int CRED_TYPE_GENERIC = 1;
 
         [DllImport("advapi32.dll", EntryPoint = "CredDeleteW", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -88,29 +96,35 @@ namespace Uninstaller
             CredDelete(API_KEY_CREDENTIAL, CRED_TYPE_GENERIC, 0);
             CredDelete(VISION_KEY_CREDENTIAL, CRED_TYPE_GENERIC, 0);
             CredDelete(GROQ_KEY_CREDENTIAL, CRED_TYPE_GENERIC, 0);
+            foreach (string name in new[] { "api_key", "vision_key", "groq_key" })
+            {
+                CredDelete(name + ".DDLCDesktop", CRED_TYPE_GENERIC, 0);
+            }
         }
 
         private static void CleanRegistry()
         {
             using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RUN_KEY, writable: true);
             key?.DeleteValue(APP_NAME, throwOnMissingValue: false);
+            key?.DeleteValue("DDLCDesktop", throwOnMissingValue: false);
         }
 
         private static void CleanShortcuts()
         {
             // The second name is from before the rename.
-            foreach (string name in (string[])["DDLC AfterDesk.lnk", "DDLC Desktop.lnk"])
+            foreach (string name in (string[])["AfterDesk.lnk", "DDLC AfterDesk.lnk", "DDLC Desktop.lnk"])
             {
                 string desktopEntry = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), name);
                 if (File.Exists(desktopEntry))
                     File.Delete(desktopEntry);
             }
 
-            // The installer's Start Menu folder (Start Menu\Programs\DDLCDesktop), and the one
+            // The installer's Start Menu folder (Start Menu\Programs\AfterDesk), the old one,, and the one
             // older uninstallers looked for.
             string[] startMenuFolders =
             [
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), APP_NAME),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "DDLCDesktop"),
                 Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.StartMenu), "DDLC Desktop"),
             ];
             foreach (string folder in startMenuFolders)

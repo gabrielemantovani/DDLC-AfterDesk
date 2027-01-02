@@ -63,9 +63,9 @@ namespace Installer.Properties {
         /// <summary>
         ///   Looks up a localized resource of type System.Drawing.Bitmap.
         /// </summary>
-        internal static System.Drawing.Bitmap ddlc_desktop_setupbanner {
+        internal static System.Drawing.Bitmap afterdesk_setupbanner {
             get {
-                object obj = ResourceManager.GetObject("ddlc-desktop-setupbanner", resourceCulture);
+                object obj = ResourceManager.GetObject("afterdesk-setupbanner", resourceCulture);
                 return ((System.Drawing.Bitmap)(obj));
             }
         }

@@ -4,12 +4,12 @@
 
 | Path | What |
 |---|---|
-| `DDLCDesktop/` | The app (Rust) |
+| `AfterDesk/` | The app (Rust) |
 | `Updater/` | The updater (Rust) |
 | `Installer/`, `Uninstaller/` | Windows installer and uninstaller (.NET) |
 | `scripts/build.ps1` | Builds the release zip and offline installer |
 
-Inside `DDLCDesktop/src`:
+Inside `AfterDesk/src`:
 
 | Path | What |
 |---|---|
@@ -26,10 +26,10 @@ Inside `DDLCDesktop/src`:
 You need Rust (MSVC toolchain) and an installed copy of the app, which provides the game's assets. They are not in this repository.
 
 ```powershell
-cd DDLCDesktop
-$env:DDLC_DESKTOP_ROOT = "C:\path\to\installed\app"
-$env:DDLC_DESKTOP_DATA = "$env:TEMP\afterdesk-dev"
-$env:DDLC_DESKTOP_ISOLATED = "1"
+cd AfterDesk
+$env:AFTERDESK_ROOT = "C:\path\to\installed\app"
+$env:AFTERDESK_DATA = "$env:TEMP\afterdesk-dev"
+$env:AFTERDESK_ISOLATED = "1"
 cargo run
 ```
 
@@ -38,13 +38,13 @@ The last two lines keep your own chats, settings and keys out of the test copy.
 ## Test
 
 ```powershell
-cd DDLCDesktop
+cd AfterDesk
 cargo test
 ```
 
 ## Release
 
-1. Set the same version in `DDLCDesktop/Cargo.toml` and `Updater/Cargo.toml`.
+1. Set the same version in `AfterDesk/Cargo.toml` and `Updater/Cargo.toml`.
 2. Update `CHANGELOG.md`.
 3. Push a tag such as `v4.0.0`. GitHub Actions builds the files and creates a draft release.
 4. Install the draft on a clean Windows user account, then publish it.

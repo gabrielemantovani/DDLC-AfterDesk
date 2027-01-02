@@ -53,14 +53,14 @@ namespace Installer
                 return false;
             }
 
-            // Installing creates (or overwrites) the DDLCDesktop folder inside the chosen one.
-            string target = Path.Combine(folder, "DDLCDesktop");
+            // Installing creates (or overwrites) the AfterDesk folder inside the chosen one.
+            string target = Path.Combine(folder, "AfterDesk");
             if (!FolderAccess.CanWrite(Directory.Exists(target) ? target : folder))
             {
                 if (displayErrors)
                 {
                     Elevation.OfferRestart(
-                        $"Installing DDLC AfterDesk in this folder needs administrator permission:\r\n{folder}",
+                        $"Installing AfterDesk in this folder needs administrator permission:\r\n{folder}",
                         ctx.ToArgs(InstallerContext.OptionsPage, installFolder: folder));
                 }
                 return false;
@@ -87,7 +87,7 @@ namespace Installer
 
             if (installPath != null && Directory.Exists(installPath))
             {
-                var res = MessageBox.Show($"A previous installation of DDLC AfterDesk has been detected at the default installation path ({installPath}). Do you want to overwrite it?", "Installation Detected", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                var res = MessageBox.Show($"A previous installation of AfterDesk has been detected at the default installation path ({installPath}). Do you want to overwrite it?", "Installation Detected", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (res != DialogResult.Yes)
                 {
                     installPath = null;
@@ -133,7 +133,7 @@ namespace Installer
             {
                 if (Directory.Exists(finalPath))
                 {
-                    var res = MessageBox.Show("A DDLC AfterDesk installation has been detected in the selected folder. Do you want to overwrite it?", "Installation Detected", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                    var res = MessageBox.Show("An AfterDesk installation has been detected in the selected folder. Do you want to overwrite it?", "Installation Detected", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                     if (res != DialogResult.Yes)
                     {
                         UpdateCanInstall();

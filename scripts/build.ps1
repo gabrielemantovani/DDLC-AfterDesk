@@ -1,17 +1,17 @@
 <#
 .SYNOPSIS
-    Builds a full DDLC AfterDesk release: the app, the updater, the uninstaller, the release
+    Builds a full AfterDesk release: the app, the updater, the uninstaller, the release
     zip and the offline installer.
 
 .DESCRIPTION
-    The version comes from DDLCDesktop/Cargo.toml. Everything goes under build/:
+    The version comes from AfterDesk/Cargo.toml. Everything goes under build/:
 
-      build/DDLCDesktop-v<version>/          DDLCDesktop.exe, Updater.exe, Uninstaller.exe
-      build/pkg/DDLCDesktop-v<version>.zip   those three at the zip's root (the GitHub
+      build/AfterDesk-v<version>/          AfterDesk.exe, Updater.exe, Uninstaller.exe
+      build/pkg/AfterDesk-v<version>.zip   those three at the zip's root (the GitHub
                                              release asset the updater installs)
-      build/installer/DDLCDesktop-OfflineInstaller-v<version>-win-x64.exe
+      build/installer/DDLC-AfterDesk-Installer-v<version>-win-x64.exe
 
-    The zip is also copied to Installer/Resources/Private/DDLCDesktop.zip, which the
+    The zip is also copied to Installer/Resources/Private/AfterDesk.zip, which the
     installer embeds.
 
     Needs cargo (Rust, MSVC toolchain) and the .NET 10 SDK. The same script runs in
@@ -94,29 +94,29 @@ function Publish-DotNet([string]$project, [string]$exeName) {
     return $exe
 }
 
-$version = Get-CargoVersion (Join-Path $repo "DDLCDesktop\Cargo.toml")
+$version = Get-CargoVersion (Join-Path $repo "AfterDesk\Cargo.toml")
 $updaterVersion = Get-CargoVersion (Join-Path $repo "Updater\Cargo.toml")
 if ($updaterVersion -ne $version) {
-    Write-Warning "Updater version ($updaterVersion) differs from DDLCDesktop ($version)."
+    Write-Warning "Updater version ($updaterVersion) differs from AfterDesk ($version)."
 }
 
-$name = "DDLCDesktop-v$version"
+$name = "AfterDesk-v$version"
 $stage = Join-Path $buildRoot $name
 $pkgDir = Join-Path $buildRoot "pkg"
 $installerDir = Join-Path $buildRoot "installer"
 $zip = Join-Path $pkgDir "$name.zip"
-$payload = Join-Path $repo "Installer\Resources\Private\DDLCDesktop.zip"
-$installerOut = Join-Path $installerDir "DDLCDesktop-OfflineInstaller-v$version-win-x64.exe"
+$payload = Join-Path $repo "Installer\Resources\Private\AfterDesk.zip"
+$installerOut = Join-Path $installerDir "DDLC-AfterDesk-Installer-v$version-win-x64.exe"
 
-Write-Host "Building DDLC AfterDesk $version"
+Write-Host "Building AfterDesk $version"
 
 if (Test-Path $stage) {
     Remove-Item $stage -Recurse -Force
 }
 New-Item -ItemType Directory -Force $stage, $pkgDir, $installerDir | Out-Null
 
-Write-Step "1/6 Building DDLCDesktop"
-Build-Crate "DDLCDesktop" "DDLCDesktop.exe" (Join-Path $stage "DDLCDesktop.exe")
+Write-Step "1/6 Building AfterDesk"
+Build-Crate "AfterDesk" "AfterDesk.exe" (Join-Path $stage "AfterDesk.exe")
 
 Write-Step "2/6 Building Updater"
 Build-Crate "Updater" "Updater.exe" (Join-Path $stage "Updater.exe")
@@ -141,7 +141,7 @@ try {
 finally {
     $entries.Dispose()
 }
-$expected = @("DDLCDesktop.exe", "Uninstaller.exe", "Updater.exe")
+$expected = @("AfterDesk.exe", "Uninstaller.exe", "Updater.exe")
 if (Compare-Object $names $expected) {
     throw "Unexpected zip contents: $($names -join ', ')"
 }

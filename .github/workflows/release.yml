@@ -26,7 +26,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            DDLCDesktop
+            AfterDesk
             Updater
 
       - uses: actions/setup-dotnet@v4
@@ -37,22 +37,30 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         shell: pwsh
         run: |
-          $match = Select-String -Path DDLCDesktop/Cargo.toml -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
+          $match = Select-String -Path AfterDesk/Cargo.toml -Pattern '^\s*version\s*=\s*"([^"]+)"' | Select-Object -First 1
           $version = $match.Matches[0].Groups[1].Value
           if ("v$version" -ne "${{ github.ref_name }}") {
-            throw "Tag ${{ github.ref_name }} doesn't match the version in DDLCDesktop/Cargo.toml ($version)."
+            throw "Tag ${{ github.ref_name }} doesn't match the version in AfterDesk/Cargo.toml ($version)."
           }
 
       - name: Build
         shell: pwsh
         run: ./scripts/build.ps1
 
+      - name: Write checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem build/pkg/*.zip, build/installer/*.exe |
+            ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } |
+            Set-Content build/SHA256SUMS.txt
+
       - uses: actions/upload-artifact@v4
         with:
-          name: DDLCDesktop-${{ github.ref_name }}
+          name: AfterDesk-${{ github.ref_name }}
           path: |
             build/pkg/*.zip
             build/installer/*.exe
+            build/SHA256SUMS.txt
 
       - name: Create draft release
         if: startsWith(github.ref, 'refs/tags/')
@@ -61,8 +69,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = "${{ github.ref_name }}"
-          $files = Get-ChildItem build/pkg/*.zip, build/installer/*.exe | ForEach-Object FullName
-          $options = @("--draft", "--title", "DDLC AfterDesk $tag", "--generate-notes")
+          $files = Get-ChildItem build/pkg/*.zip, build/installer/*.exe, build/SHA256SUMS.txt | ForEach-Object FullName
+          $options = @("--draft", "--title", "AfterDesk $tag", "--generate-notes")
           # A version with a pre-release part (v3.1.0-beta.1) is published as a pre-release.
           if ($tag.Contains("-")) { $options += "--prerelease" }
           gh release create $tag @files @options

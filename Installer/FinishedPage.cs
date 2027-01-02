@@ -12,10 +12,13 @@ namespace Installer
 {
     public partial class FinishedPage : UserControl, IWizardPage
     {
+        /// <summary>The AfterDesk Discord server (the app's DISCORD_INVITE in services/mod.rs).</summary>
+        private const string DiscordInvite = "https://discord.gg/9fGzjwsUR7";
+
         private InstallerContext ctx;
 
         public string Title => "Finished";
-        public string Description => "DDLC AfterDesk has successfully been installed onto your system.";
+        public string Description => "AfterDesk has successfully been installed onto your system.";
         public ButtonLayout ButtonLayout => ButtonLayout.Finish;
 
         public bool CanButtonRight() => true;
@@ -23,9 +26,9 @@ namespace Installer
         public void OnEnterPage() { }
         public void OnLeavePage()
         {
-            if (startDDLCDesktop.Checked)
+            if (startAfterDesk.Checked)
             {
-                StartDDLCDesktop();
+                StartAfterDesk();
             }
         }
 
@@ -33,18 +36,32 @@ namespace Installer
         {
             this.ctx = ctx;
             InitializeComponent();
+            linkLabel1.Text = DiscordInvite.Replace("https://", "");
+            linkLabel1.LinkClicked += (_, _) => OpenDiscord();
         }
 
-        private void StartDDLCDesktop()
+        private static void OpenDiscord()
+        {
+            try
+            {
+                Elevation.OpenUrlUnelevated(DiscordInvite);
+            }
+            catch (Exception)
+            {
+                MessageBox.Show($"Failed to open web browser. Please visit {DiscordInvite} manually.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private void StartAfterDesk()
         {
             try
             {
                 // Never as administrator, even if the installer is.
-                Elevation.StartUnelevated(Path.Combine(ctx.installPath, "DDLCDesktop.exe"), ctx.installPath);
+                Elevation.StartUnelevated(Path.Combine(ctx.installPath, "AfterDesk.exe"), ctx.installPath);
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Failed to start DDLC AfterDesk: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("Failed to start AfterDesk: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

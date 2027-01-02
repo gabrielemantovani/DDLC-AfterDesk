@@ -34,18 +34,18 @@ namespace Uninstaller
 
         private static void ValidateEnv()
         {
-            Process[] activeProcesses = Process.GetProcessesByName("DDLCDesktop");
+            Process[] activeProcesses = Process.GetProcessesByName("AfterDesk");
             if (activeProcesses.Length > 0)
             {
-                MessageBox.Show("DDLC AfterDesk is currently running. Please close the application before uninstalling.", "Uninstall Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("AfterDesk is currently running. Please close the application before uninstalling.", "Uninstall Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Environment.Exit(0);
                 return;
             }
 
             string installDir = AppDomain.CurrentDomain.BaseDirectory;
-            if (!File.Exists(Path.Combine(installDir, "DDLCDesktop.exe")))
+            if (!File.Exists(Path.Combine(installDir, "AfterDesk.exe")))
             {
-                MessageBox.Show("DDLC AfterDesk does not appear to be installed in this directory. Please run this uninstaller from the DDLC AfterDesk installation directory.", "Uninstall Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("AfterDesk does not appear to be installed in this directory. Please run this uninstaller from the AfterDesk installation directory.", "Uninstall Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Environment.Exit(0);
                 return;
             }
@@ -53,7 +53,7 @@ namespace Uninstaller
 
         private static void BeginPipeline()
         {
-            var res = MessageBox.Show("This application will uninstall DDLC AfterDesk from your system. Do you want to proceed?", "Uninstall DDLC AfterDesk", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            var res = MessageBox.Show("This application will uninstall AfterDesk from your system. Its folder is deleted, including saved chess games (Chess games) and outfits you added. Copy them first if you want them.\r\n\r\nDo you want to proceed?", "Uninstall AfterDesk", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (res == DialogResult.Yes)
             {
                 RelaunchFromTemp(AskDeleteUserData());
@@ -71,7 +71,7 @@ namespace Uninstaller
             {
                 return false;
             }
-            var res = MessageBox.Show($"Do you also want to delete your DDLC AfterDesk settings, chat history and saved API key?\r\n\r\nThey are stored in {userDataDir}. Choose 'No' to keep them in case you install DDLC AfterDesk again.", "Delete User Data", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            var res = MessageBox.Show($"Do you also want to delete your AfterDesk settings, chat history and saved API key?\r\n\r\nThey are stored in {userDataDir}. Choose 'No' to keep them in case you install AfterDesk again.", "Delete User Data", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
             return res == DialogResult.Yes;
         }
 
@@ -79,7 +79,7 @@ namespace Uninstaller
         {
             string installDir = AppDomain.CurrentDomain.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar);
             string selfPath = Environment.ProcessPath!;
-            string tempExePath = Path.Combine(Path.GetTempPath(), "DDLCDesktop_Uninstaller.exe");
+            string tempExePath = Path.Combine(Path.GetTempPath(), "AfterDesk_Uninstaller.exe");
 
             File.Copy(selfPath, tempExePath, overwrite: true);
 
@@ -104,7 +104,7 @@ namespace Uninstaller
             }
             catch (Win32Exception e) when (e.NativeErrorCode == ERROR_CANCELLED)
             {
-                MessageBox.Show("Uninstalling DDLC AfterDesk from this folder needs administrator permission, so nothing was removed.", "Uninstall Cancelled", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show("Uninstalling AfterDesk from this folder needs administrator permission, so nothing was removed.", "Uninstall Cancelled", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
 
             Environment.Exit(0);
@@ -125,13 +125,13 @@ namespace Uninstaller
             var res = MessageBox.Show($"Some files can only be removed with administrator permission:\r\n{error}\r\n\r\nContinue as administrator?", "Administrator Permission Needed", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
             if (res != DialogResult.Yes)
             {
-                MessageBox.Show($"DDLC AfterDesk was only partly removed. Delete what is left in {installDir} to finish.", "Uninstall Incomplete", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show($"AfterDesk was only partly removed. Delete what is left in {installDir} to finish.", "Uninstall Incomplete", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
             // This copy runs from %TEMP% and deletes itself on exit, so the elevated run
             // needs its own copy.
-            string elevatedCopy = Path.Combine(Path.GetTempPath(), "DDLCDesktop_Uninstaller_Admin.exe");
+            string elevatedCopy = Path.Combine(Path.GetTempPath(), "AfterDesk_Uninstaller_Admin.exe");
             File.Copy(Environment.ProcessPath!, elevatedCopy, overwrite: true);
             ProcessStartInfo psi = new()
             {
@@ -147,7 +147,7 @@ namespace Uninstaller
             }
             catch (Win32Exception e) when (e.NativeErrorCode == ERROR_CANCELLED)
             {
-                MessageBox.Show($"DDLC AfterDesk was only partly removed. Delete what is left in {installDir} to finish.", "Uninstall Incomplete", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show($"AfterDesk was only partly removed. Delete what is left in {installDir} to finish.", "Uninstall Incomplete", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 

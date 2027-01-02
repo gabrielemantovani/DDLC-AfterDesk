@@ -115,7 +115,7 @@ Each of these uses a request. If your model costs money, turn on **••• > Q
 Releases include no fan art, and the app does not download any. Everyone has the school uniform, and Yuri, Natsuki and Sayori have their casual clothes from your copy of the game.
 
 1. Get an outfit, for example from the [DokiModding Archive](https://sites.google.com/view/dokimodding-archive/outfits). Terms belong to each artist, so read them.
-2. Make a folder `assets\images\<character>\<outfit>\` in the install folder, such as `DDLCDesktop\assets\images\monika\summer\`. The character is `monika`, `yuri`, `natsuki` or `sayori`.
+2. Make a folder `assets\images\<character>\<outfit>\` in the install folder, such as `AfterDesk\assets\images\monika\summer\`. The character is `monika`, `yuri`, `natsuki` or `sayori`.
 3. Put the sprites in it as 960 x 960 transparent PNGs, with the names below.
 4. Restart the app, then ask her to change.
 
@@ -131,7 +131,7 @@ The outfit folder must have one of the names in [Credits](CREDITS.md). Other nam
 
 Downloads often use other file names or one image for the whole body, so you may have to rename or cut them. A file that is missing is replaced by the uniform's.
 
-**Reinstalling deletes the `assets` folder.** Copy your outfit folders somewhere else first. Updating from inside the app leaves them alone.
+Reinstalling and updating keep your outfit folders. **Uninstalling deletes them**, and your saved chess games, so copy them first.
 
 ## Chess networks
 
@@ -151,7 +151,7 @@ To add them by hand, for example after updating from an older version:
 
 **Songs** (on by default) lets the character know what your music player is playing. **Discord Rich Presence** (on by default) shows on your profile that the app is running.
 
-**On your computer**, in `%APPDATA%\DDLCDesktop`:
+**On your computer**, in `%APPDATA%\AfterDesk`:
 
 | File | Contents |
 |---|---|
@@ -161,7 +161,7 @@ To add them by hand, for example after updating from an older version:
 | `data\keepsakes.json` | When you first met, chess results, where you said you went |
 | `log.txt` | Errors and technical details |
 
-API keys are kept in the Windows Credential Manager. Read `log.txt` before you share it: unreadable replies are logged in full.
+API keys are kept in the Windows Credential Manager. Replies are not written to `log.txt`, but read it before you share it.
 
 ## Troubleshooting
 
