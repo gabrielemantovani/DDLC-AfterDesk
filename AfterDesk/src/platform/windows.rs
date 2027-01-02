@@ -390,3 +390,22 @@ pub fn user_is_free() -> bool {
     let busy = [QUNS_BUSY, QUNS_NOT_PRESENT, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN];
     !away && !(asked && busy.contains(&state))
 }
+
+#[cfg(test)]
+mod process_tests {
+    use super::another_process;
+
+    #[test]
+    fn finds_another_program_by_name_and_not_itself() {
+        let own = std::env::current_exe().unwrap();
+        assert!(!another_process(own.file_name().unwrap().to_str().unwrap()));
+        let mut ping = std::process::Command::new("ping")
+            .args(["-n", "5", "127.0.0.1"])
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let found = another_process("PING.EXE");
+        ping.kill().unwrap();
+        assert!(found);
+    }
+}
