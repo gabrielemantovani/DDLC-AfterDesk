@@ -18,6 +18,8 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      VT_API_KEY: ${{ secrets.VT_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -53,6 +55,35 @@ jobs:
           Get-ChildItem build/pkg/*.zip, build/installer/*.exe |
             ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } |
             Set-Content build/SHA256SUMS.txt
+
+      # Skips itself until the repository has a VT_API_KEY secret.
+      - name: VirusTotal check
+        if: env.VT_API_KEY != ''
+        shell: bash
+        run: |
+          set -euo pipefail
+          api=https://www.virustotal.com/api/v3
+          vt() { sleep 16; curl -sSf --retry 3 -H "x-apikey: $VT_API_KEY" "$@"; }  # free tier: 4 requests a minute
+          bad=0
+          for f in build/pkg/*.zip build/installer/*.exe; do
+            url=$(vt "$api/files/upload_url" | jq -r .data)
+            id=$(vt -F "file=@$f" "$url" | jq -r .data.id)
+            status=
+            for i in $(seq 60); do
+              r=$(vt "$api/analyses/$id")
+              status=$(jq -r .data.attributes.status <<<"$r")
+              [ "$status" = completed ] && break
+            done
+            name=$(basename "$f")
+            link="https://www.virustotal.com/gui/file/$(sha256sum "$f" | cut -c1-64)"
+            if [ "$status" != completed ]; then echo "::error::$name: scan did not finish, see $link"; bad=1; continue; fi
+            hits=$(jq -r '[.data.attributes.results[] | select(.category=="malicious") | .engine_name] | join(", ")' <<<"$r")
+            n=$(jq '[.data.attributes.results[] | select(.category=="malicious")] | length' <<<"$r")
+            echo "- [$name]($link): $n detections ${hits}" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$n" -ge 3 ] || grep -q Microsoft <<<"$hits"; then echo "::error::$name flagged by $hits"; bad=1
+            elif [ "$n" -gt 0 ]; then echo "::warning::$name flagged by $hits"; fi
+          done
+          exit $bad
 
       - uses: actions/upload-artifact@v4
         with:
