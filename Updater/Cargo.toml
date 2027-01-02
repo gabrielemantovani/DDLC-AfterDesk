@@ -1,6 +1,6 @@
 [package]
 name = "ddlc-updater"
-version = "5.0.0"
+version = "5.0.3"
 authors = ["Gabriele Mantovani"]
 edition = "2024"
 description = "Installs and updates AfterDesk from its GitHub releases."
