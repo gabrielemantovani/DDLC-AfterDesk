@@ -1,6 +1,6 @@
 # Changelog
 
-## 5.1.0 (unreleased)
+## 5.1.0 (2027-01-02)
 
 - Silent updates: a new stable version downloads in the background and installs at the next start, with no prompt. If it crashes while starting, the old one comes back. On by default, under Settings > Updates. In Program Files, where this needs administrator rights, you are offered the update as before.
 - The very first start now writes its log, so a problem there can be looked into.
