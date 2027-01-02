@@ -1,6 +1,6 @@
 # Changelog
 
-## 5.0.0 (2027-01-02)
+## 5.0.0-alpha.1 (2027-01-02)
 
 **If you have 4.x, run the installer.** Its updater cannot install this version.
 
@@ -8,10 +8,15 @@
 - The app installs into an `AfterDesk` folder. Copy outfit folders and `Chess games` from the old one if you want them.
 - A Discord button in the settings and on the installer's last page.
 - Releases come with `SHA256SUMS.txt`.
-- A rule above every mood: talk of suicide or self-harm is taken seriously and pointed to real help.
-- Setup says that the default free model may train on messages.
+- In every mood, talk of suicide or self-harm is taken seriously and pointed to real help.
+- Private mode asks every OpenRouter model for providers that do not train on messages.
+- Long chat histories are no longer rewritten for every message.
+- A second free model is asked after 5 seconds, to spend fewer of the daily free requests.
+- The download is smaller.
 - Replies are no longer written to `log.txt`.
-- The installer works on copies of the game's archives, and reinstalling keeps added outfits.
+- A simpler installer: it finds DDLC in Steam or Downloads (zip included), or links to the free download at ddlc.moe and picks it up. It only reads your copy.
+- The installer unpacks the game itself, in place of the bundled `rpaExtract.exe`.
+- Reinstalling keeps added outfits.
 - The uninstaller says that chess games and outfits go with the folder.
 
 ## 4.1.0 (2026-12-29)

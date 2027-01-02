@@ -94,7 +94,7 @@ const DISCLAIMER: [(&str, &str, &str, &str); 3] = [
         "1",
     ),
     (
-        "The free model used by default may keep your messages and train on them, even with private mode on. You can pick another under Settings > API.",
+        "Free use is about 50 replies a day, and free AI services read what you write. Private mode asks OpenRouter only for those that don't train on it.",
         "d",
         "1",
         "1",

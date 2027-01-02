@@ -82,27 +82,16 @@ namespace Installer
 
         private void SetDefaultInstallPath()
         {
-            string defaultInstallFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Documents");
-            ValidateInstallPath(defaultInstallFolder, out string? installPath, false);
-
-            if (installPath != null && Directory.Exists(installPath))
-            {
-                var res = MessageBox.Show($"A previous installation of AfterDesk has been detected at the default installation path ({installPath}). Do you want to overwrite it?", "Installation Detected", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-                if (res != DialogResult.Yes)
-                {
-                    installPath = null;
-                }
-            }
-
-            if (installPath != null)
-            {
-                UpdateInstallPath(installPath);
-            }
+            // An earlier install in Documents is updated where it is.
+            string documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            string parent = Directory.Exists(Path.Combine(documents, "AfterDesk"))
+                ? documents
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs");
+            Directory.CreateDirectory(parent);
+            if (ValidateInstallPath(parent, out string? installPath, false))
+                UpdateInstallPath(installPath!);
             else
-            {
-                MessageBox.Show("Could not find a valid default installation path. Please select manually.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 UpdateCanInstall();
-            }
         }
 
         private void UpdateInstallPath(string path)

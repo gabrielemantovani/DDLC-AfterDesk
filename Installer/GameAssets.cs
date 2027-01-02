@@ -1,6 +1,4 @@
-using System.Diagnostics;
-
-namespace Installer
+﻿namespace Installer
 {
     /// <summary>The files of the user's own game, and of the user's own in an earlier install.</summary>
     internal static class GameAssets
@@ -9,62 +7,18 @@ namespace Installer
         private static readonly string[] Characters = ["monika", "yuri", "natsuki", "sayori"];
 
         /// <summary>
-        /// Unpacks the game's archives into <paramref name="assets"/>. It works on copies in a
-        /// folder of its own, so nothing in the game folder (a mod's files, say) is touched.
+        /// Unpacks what the app uses of the game's archives into <paramref name="assets"/>. The
+        /// game folder is only read.
         /// </summary>
-        public static void Extract(string rpaExtract, string gameFolder, string assets, IEnumerable<string> archives, Action step)
+        public static void Extract(string gameFolder, string assets, IEnumerable<string> archives, Action step)
         {
-            string work = assets.TrimEnd(Path.DirectorySeparatorChar) + ".unpacking";
-            if (Directory.Exists(work))
-                Directory.Delete(work, true);
-            Directory.CreateDirectory(work);
-            try
+            foreach (string archive in archives)
             {
-                foreach (string archive in archives)
-                {
-                    string copy = Path.Combine(work, archive);
-                    File.Copy(Path.Combine(gameFolder, archive), copy);
-                    Run(rpaExtract, copy);
-                    File.Delete(copy);
-                    step();
-                }
-                Directory.CreateDirectory(assets);
-                foreach (string name in Folders)
-                {
-                    string source = Path.Combine(work, name);
-                    if (!Directory.Exists(source))
-                        throw new Exception("RPA extraction did not produce expected folders.");
-                    FolderMove.Move(source, Path.Combine(assets, name));
-                }
+                RpaArchive.Extract(Path.Combine(gameFolder, archive), assets, Folders);
+                step();
             }
-            finally
-            {
-                if (Directory.Exists(work))
-                    Directory.Delete(work, true);
-            }
-        }
-
-        private static void Run(string rpaExtract, string archive)
-        {
-            ProcessStartInfo startInfo = new()
-            {
-                FileName = rpaExtract,
-                Arguments = $"\"{archive}\"",
-                CreateNoWindow = true,
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                RedirectStandardInput = true,
-            };
-            using Process process = Process.Start(startInfo)!;
-            process.StandardInput.WriteLine();
-            // Both pipes are emptied while it runs: a full one would stall it for good.
-            process.OutputDataReceived += (_, _) => { };
-            process.BeginOutputReadLine();
-            string errorOutput = process.StandardError.ReadToEnd();
-            process.WaitForExit();
-            if (process.ExitCode != 0)
-                throw new Exception("RPA extraction failed: " + errorOutput);
+            if (Folders.Any(name => !Directory.Exists(Path.Combine(assets, name))))
+                throw new Exception("This copy of DDLC lacks files the app needs. Download it again from ddlc.moe and rerun the installer.");
         }
 
         /// <summary>Moves added outfits from <paramref name="assets"/> into <paramref name="kept"/>.</summary>

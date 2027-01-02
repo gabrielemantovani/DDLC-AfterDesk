@@ -36,6 +36,15 @@ namespace Installer
         {
             this.ctx = ctx;
             InitializeComponent();
+            Label next = new() { Location = new Point(13, 66), Size = new Size(406, 34), Text = "On first start, AfterDesk helps you get a free model key. You can skip it." };
+            LinkLabel key = new() { Location = new Point(13, 100), AutoSize = true, Text = "Get a free OpenRouter key now" };
+            key.LinkClicked += (_, _) =>
+            {
+                try { Elevation.OpenUrlUnelevated("https://openrouter.ai/keys"); }
+                catch (Exception) { MessageBox.Show("Open https://openrouter.ai/keys in your browser.", "Model key"); }
+            };
+            panel1.Controls.Add(next);
+            panel1.Controls.Add(key);
             linkLabel1.Text = DiscordInvite.Replace("https://", "");
             linkLabel1.LinkClicked += (_, _) => OpenDiscord();
         }

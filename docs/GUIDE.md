@@ -143,11 +143,21 @@ To add them by hand, for example after updating from an older version:
 2. Unpack each one (7-Zip can do it) so that you have `maia-1100.pb` and so on.
 3. Put the four `.pb` files in `assets\chess` in the install folder and restart the app.
 
+## Suggested providers
+
+| Provider | Cost | Good to know |
+|---|---|---|
+| [OpenRouter](https://openrouter.ai/keys) (default) | Free models | About 50 requests a day until you have bought $10 of credit. What a provider does with messages varies, so keep private mode on. |
+| [Groq](https://console.groq.com/keys) (optional backup key) | Free tier | Fast, with tight per-minute limits, so replies and history are kept shorter. |
+| [Ollama](https://ollama.com) (on your PC) | Free | Nothing leaves your computer. Needs a capable PC; set it up as a custom endpoint. |
+
+Google's Gemini API is not recommended: [its terms](https://ai.google.dev/gemini-api/terms) require the paid service for apps offered to users in the EEA, UK or Switzerland, and it is 18+.
+
 ## Privacy
 
 **Sent to the AI service:** your message, the character's instructions, your name and pronouns, recent history and remembered facts. With backup keys, Gemini or Groq receive the same when asked. A local model receives it on your own computer.
 
-**Private mode** (**Settings > Character > Extras**, on by default) removes email addresses, keys and card, account and phone numbers. It asks OpenRouter to use providers that do not collect data, and tells OpenAI not to store the request. One exception: the default free model, `prime-intellect/intellect-4:free`, is allowed although its provider may train on free messages. Choose another model if that matters to you.
+**Private mode** (**Settings > Character > Extras**, on by default) removes email addresses, keys and card, account and phone numbers. It asks OpenRouter to use only providers that do not collect data or train on it, and tells OpenAI not to store the request. If the default model's provider does not qualify, another free model answers. Private mode does not change what Gemini or Groq do with your messages.
 
 **Songs** (on by default) lets the character know what your music player is playing. **Discord Rich Presence** (on by default) shows on your profile that the app is running.
 

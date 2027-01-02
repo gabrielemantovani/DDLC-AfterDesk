@@ -96,7 +96,7 @@ pub fn init(path: &Path) {
     };
 
     if log::set_logger(Box::leak(Box::new(logger))).is_ok() {
-        log::set_max_level(LevelFilter::Debug);
+        log::set_max_level(LevelFilter::Info);
     }
 
     log::info!("=== AfterDesk {} started ===", crate::VERSION);

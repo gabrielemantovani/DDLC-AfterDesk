@@ -119,8 +119,8 @@ impl Controller {
                 self.config.private_mode = !self.config.private_mode;
                 self.save_config();
                 self.show_message(if self.config.private_mode {
-                    "Private mode is on. Apart from Intellect-4, OpenRouter only uses services \
-                     that don't train on your messages. Keys, card and \
+                    "Private mode is on. OpenRouter only uses services that don't train on your \
+                     messages. Keys, card and \
                      account numbers are removed."
                 } else {
                     "Private mode is off. More free models can answer, but some may keep your \

@@ -78,12 +78,16 @@ There is also "I'm off to...", so they know where you went. Right-click Monika o
 
 1. Download `DDLC-AfterDesk-Installer-v<version>-win-x64.exe` from the [latest release](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/latest).
 2. Run it. The installer is not code-signed, so Windows or your antivirus may warn you. Check that the file came from the page above, and compare its SHA-256 with the one in the release notes (`Get-FileHash <file>` in PowerShell).
-3. Point it at your DDLC folder. Keep the install folder out of Program Files and OneDrive. It also downloads the [chess networks](docs/GUIDE.md#chess-networks) from GitHub.
+3. It finds DDLC in Steam or your Downloads folder, or links to the free download at ddlc.moe and picks it up. It also downloads the [chess networks](docs/GUIDE.md#chess-networks) from GitHub.
 4. Follow the setup in the textbox.
 
 Your settings and chats are stored in `%APPDATA%\AfterDesk` and survive a reinstall.
 
 **Coming from 4.x?** The updater in those versions cannot install 5.0.0, so run the installer. Your settings, chats and keys are copied over and the old files are left as they were. The app now installs into an `AfterDesk` folder, so copy your outfit folders and `Chess games` from the old one if you want them.
+
+## Models
+
+The default is OpenRouter's free models (about 50 replies a day without credit). A Groq key adds a free backup, and [Ollama](https://ollama.com) keeps everything on your PC. See [suggested providers](docs/GUIDE.md#suggested-providers).
 
 ## Privacy
 

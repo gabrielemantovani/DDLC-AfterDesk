@@ -19,8 +19,8 @@ namespace Installer
         public string requestedInstallFolder = string.Empty;
 
         /// <summary>The wizard pages a restart can open on (the assets and options pages).</summary>
-        public const int AssetsPage = 1;
-        public const int OptionsPage = 2;
+        public const int AssetsPage = 0;
+        public const int OptionsPage = 1;
 
         /// <summary>
         /// Command-line arguments that recreate these choices in a restarted installer,

@@ -6,16 +6,10 @@
 
 use serde_json::{Value, json};
 
-/// The one model the user allows although its provider may train on free messages. Private
-/// details are hidden from it all the same.
-const ALLOWED: &str = "prime-intellect/intellect-4:free";
-
 /// Prepares `payload` for `url`.
 pub fn protect(url: &str, payload: &mut Value) {
     if url.starts_with("https://openrouter.ai/") {
-        if payload["model"] != ALLOWED {
-            payload["provider"]["data_collection"] = json!("deny");
-        }
+        payload["provider"]["data_collection"] = json!("deny");
     } else if url.starts_with("https://api.openai.com/") {
         payload["store"] = false.into();
     }
@@ -190,10 +184,6 @@ mod tests {
         assert_eq!(payload["input"][0]["content"], "[e-mail]");
         assert_eq!(payload["input"][1]["content"][0]["text"], "[e-mail]");
         assert_eq!(payload["input"][1]["content"][1]["image_url"], picture);
-
-        let mut allowed = json!({ "model": ALLOWED, "input": [{ "content": "a@b.it" }] });
-        protect("https://openrouter.ai/api/v1/responses", &mut allowed);
-        assert_eq!(allowed, json!({ "model": ALLOWED, "input": [{ "content": "[e-mail]" }] }));
 
         let mut payload = json!({ "messages": [{ "role": "user", "content": "hi" }] });
         protect("https://api.groq.com/openai/v1/chat/completions", &mut payload);

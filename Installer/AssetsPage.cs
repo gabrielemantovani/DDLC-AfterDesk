@@ -14,190 +14,84 @@ namespace Installer
         private readonly MainForm mf;
         private readonly InstallerContext ctx;
 
-        public string Title => "Assets";
-        public string Description => "How the game assets should be handled.";
-        public ButtonLayout ButtonLayout => ButtonLayout.BackNext;
+        public string Title => "Set up";
+        public string Description => "AfterDesk uses the art and music of your own copy of DDLC.";
+        public ButtonLayout ButtonLayout => ButtonLayout.CancelNext;
 
         public bool CanButtonRight() => false;
         public bool CanButtonLeft() => true;
-        public void OnEnterPage()
-        {
-            // Already chosen (going back, or restarted as administrator to use it).
-            if (!string.IsNullOrEmpty(ctx.ddlcFolder) && IsValidDDLCDir(ctx.ddlcFolder))
-            {
-                TryUseDDLC(ctx.ddlcFolder, null);
-                return;
-            }
-            TryFindDDLC();
-        }
-        public void OnLeavePage() { }
+
+        /// <summary>The archives the game assets are extracted from.</summary>
+        internal static readonly string[] RequiredRpas = ["images.rpa", "audio.rpa", "fonts.rpa"];
+
+        // Looks again while the user downloads the game.
+        private readonly System.Windows.Forms.Timer watch = new() { Interval = 3000 };
 
         public AssetsPage(MainForm mf, InstallerContext ctx)
         {
             this.mf = mf;
             this.ctx = ctx;
             InitializeComponent();
+            button1.Text = "Browse";
+            LinkLabel download = new() { Text = "Don't have it? Download DDLC free from ddlc.moe", AutoSize = true, Location = new Point(13, 168) };
+            download.LinkClicked += (_, _) =>
+            {
+                try { Elevation.OpenUrlUnelevated(DdlcFinder.DownloadPage); }
+                catch (Exception) { MessageBox.Show("Open " + DdlcFinder.DownloadPage + " in your browser.", "Download DDLC"); }
+            };
+            panel1.Controls.Add(download);
+            watch.Tick += (_, _) => Look();
         }
 
-        /// <summary>The archives the game assets are extracted from.</summary>
-        internal static readonly string[] RequiredRpas = ["images.rpa", "audio.rpa", "fonts.rpa"];
-
-        private static bool IsValidDDLCDir(string folder)
+        public void OnEnterPage()
         {
-            if (string.IsNullOrEmpty(folder))
-            {
-                return false;
-            }
-                
-            if (!Directory.Exists(folder))
-            {
-                return false;
-            }
-
-            // Check if the folder contains the "game" folder
-            string gameFolderPath = Path.Combine(folder, "game");
-            if (!Directory.Exists(gameFolderPath))
-            {
-                return false;
-            }
-
-            string imagesRpaPath = Path.Combine(gameFolderPath, "images.rpa");
-            if (!File.Exists(imagesRpaPath))
-            {
-                return false;
-            }
-            return true;
+            if (DdlcFinder.IsGame(ctx.ddlcFolder))
+                Use(ctx.ddlcFolder);
+            else
+                Look();
         }
 
-        /// <summary>The first archive this DDLC copy is missing, or null if it has them all.</summary>
-        private static string? MissingArchive(string folder) =>
-            RequiredRpas.FirstOrDefault(rpa => !File.Exists(Path.Combine(folder, "game", rpa)));
+        public void OnLeavePage() => watch.Stop();
 
-        /// <summary>
-        /// Whether the installer can use this DDLC copy with its current rights. It reads the
-        /// .rpa archives and unpacks them inside the game folder, so it needs both read and
-        /// write access there.
-        /// </summary>
-        private static bool HasAccess(string folder)
+        private void Look()
         {
-            string gameFolder = Path.Combine(folder, "game");
-            return RequiredRpas.All(rpa => FolderAccess.CanReadFile(Path.Combine(gameFolder, rpa)))
-                && FolderAccess.CanWrite(gameFolder);
-        }
-
-        /// <summary>
-        /// Uses <paramref name="folder"/> if it is complete and accessible. If it needs
-        /// administrator permission, offers to restart the installer as administrator.
-        /// <paramref name="foundVia"/> says how it was found, for the messages.
-        /// </summary>
-        private bool TryUseDDLC(string folder, string? foundVia)
-        {
-            string prefix = foundVia == null ? "" : $"DDLC was found through {foundVia}, but it can't be used. ";
-            string? missing = MissingArchive(folder);
-            if (missing != null)
+            string? found = DdlcFinder.Find();
+            if (found != null)
             {
-                MessageBox.Show($"{prefix}This DDLC installation is missing game\\{missing}:\r\n{folder}\r\n\r\nPlease choose a complete copy of DDLC.", "DDLC Incomplete", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                UpdateCanContinue();
-                return false;
+                Use(found);
+                return;
             }
-            if (!HasAccess(folder))
-            {
-                string problem = $"{prefix}The installer needs to read and write files in this DDLC folder, which needs administrator permission:\r\n{folder}";
-                Elevation.OfferRestart(problem, ctx.ToArgs(InstallerContext.AssetsPage, ddlcFolder: folder));
-                UpdateCanContinue();
-                return false;
-            }
-            SetDDLCDir(folder);
-            return true;
+            status.Text = "Looking for DDLC. Download the zip to your Downloads folder and it is picked up on its own.";
+            mf.SetButtonsEnabled(true, false);
+            watch.Start();
         }
 
-        private void TryFindDDLC()
+        private void Use(string folder)
         {
-            string? steamPath = GetSteamInstallPath();
-            if (steamPath == null) return;
-
-            string vdfPath = Path.Combine(steamPath, "steamapps", "libraryfolders.vdf");
-            if (!File.Exists(vdfPath)) return;
-
-            var libraryPaths = ParseSteamLibraryFolders(vdfPath);
-            libraryPaths.Insert(0, steamPath);
-
-            foreach (string library in libraryPaths)
-            {
-                string ddlcPath = Path.Combine(library, "steamapps", "common", "Doki Doki Literature Club");
-                if (IsValidDDLCDir(ddlcPath))
-                {
-                    TryUseDDLC(ddlcPath, "Steam");
-                    return;
-                }
-            }
-        }
-
-        private static string? GetSteamInstallPath()
-        {
-            string[] keys =
-            [
-                @"SOFTWARE\WOW6432Node\Valve\Steam",
-                @"SOFTWARE\Valve\Steam"
-            ];
-
-            foreach (string key in keys)
-            {
-                using var reg = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(key);
-                if (reg?.GetValue("InstallPath") is string path && Directory.Exists(path))
-                    return path;
-            }
-            return null;
-        }
-
-        private static List<string> ParseSteamLibraryFolders(string vdfPath)
-        {
-            var paths = new List<string>();
-            foreach (string line in File.ReadLines(vdfPath))
-            {
-                string trimmed = line.Trim();
-                // VDF format: "path"   "C:\\SteamLibrary"
-                if (!trimmed.StartsWith("\"path\"", StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                int start = trimmed.IndexOf('"', 6);
-                int end = trimmed.LastIndexOf('"');
-                if (start == -1 || end <= start) continue;
-
-                string path = trimmed[(start + 1)..end].Replace("\\\\", "\\");
-                if (Directory.Exists(path))
-                    paths.Add(path);
-            }
-            return paths;
-        }
-
-        private void UpdateCanContinue()
-        {
-            mf.SetButtonsEnabled(true, IsValidDDLCDir(textBox1.Text));
-        }
-
-        private void SetDDLCDir(string path)
-        {
-            textBox1.Text = path;
-            ctx.ddlcFolder = path;
-            UpdateCanContinue();
+            watch.Stop();
+            ctx.ddlcFolder = folder;
+            textBox1.Text = folder;
+            status.Text = "Found DDLC. Press Next.";
+            mf.SetButtonsEnabled(true, true);
         }
 
         private void button1_Click(object sender, EventArgs e)
         {
-            FolderBrowserDialog fbd = new();
-            if (fbd.ShowDialog() == DialogResult.OK)
+            using OpenFileDialog dialog = new()
             {
-                if (IsValidDDLCDir(fbd.SelectedPath))
-                {
-                    TryUseDDLC(fbd.SelectedPath, null);
-                }
-                else
-                {
-                    MessageBox.Show("The selected folder does not contain a valid DDLC installation (game/images.rpa not found).", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    UpdateCanContinue();
-                }
-            }
+                Title = "Choose the DDLC zip, or DDLC.exe in the game folder",
+                Filter = "DDLC zip or program|*.zip;DDLC.exe;*.rpa",
+            };
+            if (dialog.ShowDialog() != DialogResult.OK)
+                return;
+            string picked = dialog.FileName;
+            string? folder = picked.EndsWith(".zip", StringComparison.OrdinalIgnoreCase)
+                ? DdlcFinder.FromZip(picked)
+                : Path.GetDirectoryName(picked.EndsWith(".rpa", StringComparison.OrdinalIgnoreCase) ? Path.GetDirectoryName(picked)! : picked);
+            if (folder != null && DdlcFinder.IsGame(folder))
+                Use(folder);
+            else
+                MessageBox.Show("That is not a complete copy of DDLC. Choose the zip from ddlc.moe, or DDLC.exe in the unpacked game.", "DDLC not found", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 }

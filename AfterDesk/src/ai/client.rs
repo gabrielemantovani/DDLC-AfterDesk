@@ -74,9 +74,9 @@ const STALL_TIMEOUT: Duration = Duration::from_secs(if cfg!(test) { 1 } else { 2
 /// How long the models asked so far may take to say something before the next one is asked
 /// as well. The first to speak wins, so a stuck model costs no more than this. Much
 /// shorter would only double the number of requests.
-const HEAD_START: Duration = Duration::from_millis(if cfg!(test) { 100 } else { 2000 });
+const HEAD_START: Duration = Duration::from_millis(if cfg!(test) { 100 } else { 5000 });
 /// The least a model gets, however quick it was last time.
-const MIN_HEAD_START: Duration = Duration::from_millis(700);
+const MIN_HEAD_START: Duration = Duration::from_millis(2500);
 
 /// How soon to look again while a model is writing its first line.
 const WRITING_CHECK: Duration = Duration::from_millis(250);
@@ -1265,18 +1265,18 @@ mod tests {
     fn quick_models_are_waited_for_less() {
         let learned = SharedLearned::default();
         let payload = json!({ "model": "m" });
-        let usual = Duration::from_secs(2);
+        let usual = Duration::from_secs(5);
         let start = |pace: Option<u64>| {
             if let Some(ms) = pace {
                 note_pace(&learned, &payload, Duration::from_millis(ms));
             }
             head_start_for(&learned, &payload, usual).as_millis()
         };
-        assert_eq!(start(None), 2000);
-        assert_eq!(start(Some(100)), 700);
-        assert_eq!(start(Some(800)), 1600);
-        assert_eq!(start(Some(3000)), 4000);
-        assert_eq!(start(Some(9000)), 700, "known to be slow");
+        assert_eq!(start(None), 5000);
+        assert_eq!(start(Some(100)), 2500);
+        assert_eq!(start(Some(800)), 2500);
+        assert_eq!(start(Some(3000)), 6000);
+        assert_eq!(start(Some(30000)), 2500, "known to be slow");
     }
 
     #[test]

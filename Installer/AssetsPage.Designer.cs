@@ -35,6 +35,10 @@
             textBox1 = new TextBox();
             label2 = new Label();
             panel1.SuspendLayout();
+            status = new Label();
+            status.Location = new Point(13, 196);
+            status.Size = new Size(406, 40);
+            panel1.Controls.Add(status);
             SuspendLayout();
             // 
             // label1
@@ -43,7 +47,7 @@
             label1.Name = "label1";
             label1.Size = new Size(341, 83);
             label1.TabIndex = 0;
-            label1.Text = resources.GetString("label1.Text");
+            label1.Text = "This is an unofficial fan project, not affiliated with Team Salvato. Please finish DDLC first: it has spoilers and disturbing content.";
             // 
             // panel1
             // 
@@ -82,7 +86,7 @@
             label2.Name = "label2";
             label2.Size = new Size(110, 15);
             label2.TabIndex = 4;
-            label2.Text = "DDLC Game Folder:";
+            label2.Text = "Your copy of DDLC:";
             // 
             // AssetsPage
             // 
@@ -98,6 +102,7 @@
 
         #endregion
 
+        private Label status;
         private Label label1;
         private Panel panel1;
         private Button button1;

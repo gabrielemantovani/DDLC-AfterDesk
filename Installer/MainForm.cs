@@ -69,7 +69,6 @@ namespace Installer
         private void InitializePages()
         {
             pages = [
-                new WelcomePage(),
                 new AssetsPage(this, sharedCtx),
                 new OptionsPage(this, sharedCtx),
                 new InstallPage(this, sharedCtx),

@@ -137,44 +137,26 @@ namespace Installer
         private bool ExtractRPAs()
         {
             installStatusLabel.Text = "Extracting game assets...";
-            installProgress.Maximum = 6;
+            installProgress.Maximum = AssetsPage.RequiredRpas.Length;
             installProgress.Value = 0;
             try
             {
-                var assembly = Assembly.GetExecutingAssembly();
-                string resourceName = InstallerResources.rpaExtractResourceName;
-                using Stream? stream = assembly.GetManifestResourceStream(resourceName);
-                if (stream == null)
-                {
-                    throw new FileNotFoundException("Could not find embedded resource", resourceName);
-                }
-                installProgress.Value = 1;
-                Application.DoEvents();
-
-                // Copy rpaExtract.exe to installation directory
-                string rpaExtractPath = Path.Combine(ctx.installPath, "rpaExtract.exe");
-                using (var fileStream = new FileStream(rpaExtractPath, FileMode.Create, FileAccess.Write))
-                {
-                    stream.CopyTo(fileStream);
-                    fileStream.Flush();
-                }
-                installProgress.Value = 2;
-                Application.DoEvents();
-
                 string assetsFolder = Path.Combine(ctx.installPath, "assets");
-                GameAssets.Extract(rpaExtractPath, Path.Combine(ctx.ddlcFolder, "game"), assetsFolder, AssetsPage.RequiredRpas, () =>
+                GameAssets.Extract(Path.Combine(ctx.ddlcFolder, "game"), assetsFolder, AssetsPage.RequiredRpas, () =>
                 {
                     installProgress.Value++;
                     Application.DoEvents();
                 });
                 GameAssets.RestoreOutfits(assetsFolder, Path.Combine(ctx.installPath, "kept-outfits"));
-                installProgress.Value = 6;
+                // The archives taken from a downloaded zip have done their job.
+                if (ctx.ddlcFolder == Path.Combine(Path.GetTempPath(), "AfterDesk-ddlc"))
+                    Directory.Delete(ctx.ddlcFolder, true);
                 Application.DoEvents();
                 return true;
             }
             catch (Exception ex)
             {
-                MessageBox.Show("An error occurred while extracting game assets: " + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show("The game files could not be unpacked: " + ex.Message + "\r\n\r\nCheck that the disk has free space and that DDLC is complete, then run the installer again.", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Application.Exit();
                 return false;
             }

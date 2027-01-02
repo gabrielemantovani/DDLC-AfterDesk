@@ -2,6 +2,8 @@
 //! (format version 2).
 
 use std::collections::BTreeMap;
+use std::fs::OpenOptions;
+use std::io::Write;
 use std::path::PathBuf;
 
 use serde_json::{Value, json};
@@ -11,12 +13,16 @@ use crate::character::Character;
 use crate::util::{read_if_exists, set_aside, write_json_atomic};
 
 pub const FORMAT_VERSION: i64 = 2;
+/// How many messages collect before the main file is rewritten.
+const JOURNAL_LIMIT: usize = 200;
 
 pub struct JsonHistoryRepository {
     path: PathBuf,
     channels: BTreeMap<i64, Vec<ChatEntry>>,
     /// Off if the file holds something unusable that couldn't be moved out of the way.
     writable: bool,
+    /// Entries in the journal, not yet in the main file.
+    journaled: usize,
 }
 
 impl JsonHistoryRepository {
@@ -27,10 +33,12 @@ impl JsonHistoryRepository {
             path,
             channels: BTreeMap::new(),
             writable: true,
+            journaled: 0,
         };
 
         let loaded = match read_if_exists(&repo.path) {
             Ok(None) => {
+                repo.replay();
                 repo.save();
                 return repo;
             }
@@ -41,7 +49,13 @@ impl JsonHistoryRepository {
         };
         if let Err(reason) = loaded {
             repo.writable = set_aside(&repo.path, &reason);
+            // It belongs to the file that was set aside.
+            if repo.writable && repo.journal().exists() {
+                set_aside(&repo.journal(), &reason);
+            }
             repo.save();
+        } else {
+            repo.replay();
         }
         repo
     }
@@ -67,7 +81,52 @@ impl JsonHistoryRepository {
         Ok(())
     }
 
-    fn save(&self) {
+    fn journal(&self) -> PathBuf {
+        self.path.with_extension("journal")
+    }
+
+    /// Adds the newest entry to the journal, so that the whole history isn't rewritten for
+    /// every message.
+    fn journal_last(&mut self, id: i64) {
+        if !self.writable {
+            return;
+        }
+        let Some(entries) = self.channels.get(&id) else { return };
+        let Some(entry) = entries.last() else { return };
+        let line = json!({ "id": id, "at": entries.len() - 1, "entry": entry_to_json(entry) });
+        let written = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(self.journal())
+            // The leading newline ends a line that a crash may have left half written.
+            .and_then(|mut file| file.write_all(format!("\n{line}").as_bytes()));
+        self.journaled += 1;
+        if written.is_err() || self.journaled >= JOURNAL_LIMIT {
+            self.save();
+        }
+    }
+
+    /// Adds what the journal holds and the main file doesn't yet.
+    fn replay(&mut self) {
+        let Ok(Some(text)) = read_if_exists(&self.journal()) else { return };
+        for line in text.lines() {
+            let Ok(value) = serde_json::from_str::<Value>(line) else { continue };
+            let (Some(id), Some(at)) = (value["id"].as_i64(), value["at"].as_u64()) else {
+                continue;
+            };
+            let entries = self.channels.entry(id).or_default();
+            // Any other position is already in the main file.
+            if entries.len() as u64 == at
+                && let Some(entry) = entry_from_json(&value["entry"])
+            {
+                entries.push(entry);
+            }
+        }
+        self.save();
+    }
+
+    /// Rewrites the main file and empties the journal.
+    fn save(&mut self) {
         if !self.writable {
             return;
         }
@@ -87,7 +146,10 @@ impl JsonHistoryRepository {
                 "Failed to save chat history to {}: {e}",
                 self.path.display()
             );
+            return;
         }
+        let _ = std::fs::remove_file(self.journal());
+        self.journaled = 0;
     }
 }
 
@@ -99,11 +161,9 @@ impl HistoryRepository for JsonHistoryRepository {
     }
 
     fn append(&mut self, channel: Character, entry: ChatEntry) {
-        self.channels
-            .entry(channel.channel_id())
-            .or_default()
-            .push(entry);
-        self.save();
+        let id = channel.channel_id();
+        self.channels.entry(id).or_default().push(entry);
+        self.journal_last(id);
     }
 
     fn remove_last(&mut self, channel: Character) {
@@ -238,5 +298,30 @@ mod tests {
         );
         assert!(reloaded.entries(Character::Monika).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_journal_survives_a_restart_and_a_half_written_line() {
+        use super::*;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("chat_sessions.json");
+        let said = |text: &str| ChatEntry::UserAction { timestamp: "t".into(), action: text.into() };
+        let journal = path.with_extension("journal");
+        let mut repo = JsonHistoryRepository::open(path.clone());
+        let empty = std::fs::read_to_string(&path).unwrap();
+        repo.append(Character::Monika, said("one"));
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), empty, "not rewritten");
+        let pending = std::fs::read_to_string(&journal).unwrap();
+        std::fs::write(&journal, format!("{pending}\n{{\"id\":")).unwrap();
+        let repo = JsonHistoryRepository::open(path.clone());
+        assert_eq!(repo.entries(Character::Monika), [said("one")]);
+        assert!(!journal.exists());
+        // Merged but not yet removed, as after a crash: nothing is added twice.
+        std::fs::write(&journal, pending).unwrap();
+        let mut repo = JsonHistoryRepository::open(path);
+        assert_eq!(repo.entries(Character::Monika).len(), 1);
+        repo.append(Character::Monika, said("two"));
+        repo.clear_channel(Character::Monika);
+        assert!(!journal.exists());
     }
 }

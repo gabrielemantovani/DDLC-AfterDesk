@@ -79,6 +79,7 @@ function Publish-DotNet([string]$project, [string]$exeName) {
         "--self-contained", "true",
         "--output", $publishDir,
         "-p:PublishSingleFile=true",
+        "-p:EnableCompressionInSingleFile=true",
         "-p:IncludeNativeLibrariesForSelfExtract=true",
         "-p:PublishReadyToRun=false"
     )

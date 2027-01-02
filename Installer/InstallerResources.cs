@@ -7,6 +7,5 @@ namespace Installer
     internal static class InstallerResources
     {
         public const string payloadZipResourceName = "Installer.Resources.Private.AfterDesk.zip";
-        public const string rpaExtractResourceName = "Installer.Resources.rpaExtract.exe";
     }
 }

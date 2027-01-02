@@ -1196,7 +1196,7 @@ impl Controller {
         const MAX_CHARS: usize = 180;
         let mut message = message.to_string();
         if let Some((end, _)) = message.char_indices().nth(MAX_CHARS) {
-            log::info!("Shortened a message: {message}");
+            log::info!("Shortened a long message");
             message.truncate(end);
             message.push('…');
         }

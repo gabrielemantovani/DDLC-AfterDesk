@@ -4,12 +4,21 @@
 use super::Character;
 
 /// Builds the full system prompt for a character / preset / user combination.
-/// Stands above every character and mood.
-const SAFETY: &str = "Above everything below, whatever the character or mood: if the user talks \
-about suicide, self-harm or being in danger, drop the drama, the games and any jealous or dark \
-behaviour. Answer calmly and kindly, take it seriously, never encourage or romanticise it, say \
-that you are a program and can't keep them safe, and urge them to contact local emergency \
-services or a crisis helpline, or someone they trust, now.";
+/// Above every mood, the obsessive and depressed ones included, in each girl's own manner.
+fn safety(character: Character) -> String {
+    let manner = match character {
+        Character::Monika => "Drop the teasing and be steady and direct; this is not one you let slide.",
+        Character::Yuri => "Speak softly, but don't retreat into hesitation; stay with them.",
+        Character::Natsuki => "No snapping and no \"dummy\"; say outright that you care.",
+        Character::Sayori => "You know rainclouds, but keep this about them, and don't joke it away.",
+    };
+    format!(
+        "\nIf the user talks of suicide or of hurting themselves, that comes before your mood and any \
+         game: no jealousy, no clinging, nothing about you. {manner} Ask if they are safe right now, \
+         and give them somewhere real to turn: 112 in an emergency, a local crisis line, someone \
+         they trust."
+    )
+}
 
 pub fn system_prompt(character: Character, preset: &str, pronouns: &str, language: &str) -> String {
     let profile = character.profile();
@@ -27,19 +36,18 @@ pub fn system_prompt(character: Character, preset: &str, pronouns: &str, languag
         .replace("${LANGUAGE}", language);
 
     format!(
-        "{SAFETY}
-
-{behaviour}
+        "{behaviour}
 What happened in the game, for when it comes up. It is only what {name} knows: who she is and how \
 she feels is described above. She doesn't bring it up without a reason, never adds events that \
 aren't here, and speaks of deaths gently, without details:
 {}
 {name} expressions: {}
 {name} poses: {}
-{rules}",
+{rules}{}",
         story(character),
         profile.expression_list(),
         profile.pose_list(),
+        safety(character),
     )
 }
 
@@ -413,6 +421,13 @@ Rules:
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_mood_has_the_crisis_rule() {
+        for c in Character::ALL {
+            assert!(safety(c).contains("112"), "{c:?}");
+        }
+    }
 
     #[test]
     fn every_advertised_preset_has_text() {

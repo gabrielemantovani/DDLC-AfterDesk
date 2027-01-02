@@ -41,7 +41,7 @@
             label1.Name = "label1";
             label1.Size = new Size(341, 19);
             label1.TabIndex = 0;
-            label1.Text = "If you have any problems, feel free to join the discord server.\r\n\r\n";
+            label1.Text = "Questions or problems? Join the Discord.\r\n\r\n";
             // 
             // panel1
             // 
