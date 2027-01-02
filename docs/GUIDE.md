@@ -28,7 +28,7 @@
 
 ## Choosing a model
 
-Set it under **Settings > API**.
+Set it under **Settings > API**. [Models and API keys](MODELS.md) lists the free models and shows how to add a key.
 
 | API mode | Cost | Notes |
 |---|---|---|
@@ -36,7 +36,7 @@ Set it under **Settings > API**.
 | OpenAI | Paid per use | The model you pick is the only one used |
 | Custom | Free if you run it yourself | Give the full URL, for example `http://localhost:1234/v1/responses` |
 
-Free models come and go and are often full, so a reply can take a while. For backups, add a free Gemini or Groq key under **Settings > Character > Extras**. Backups are used only while a `:free` OpenRouter model is selected.
+Free models come and go and are often full, so a reply can take a while. For a backup, add a free Groq key under **Settings > Character > Extras**. Backups are used only while a `:free` OpenRouter model is selected.
 
 ## Characters
 
@@ -144,16 +144,6 @@ To add them by hand, for example after updating from an older version:
 1. Download `maia-1100.pb.gz`, `maia-1300.pb.gz`, `maia-1500.pb.gz` and `maia-1900.pb.gz` from the [maia_weights folder](https://github.com/CSSLab/maia-chess/tree/master/maia_weights).
 2. Unpack each one (7-Zip can do it) so that you have `maia-1100.pb` and so on.
 3. Put the four `.pb` files in `assets\chess` in the install folder and restart the app.
-
-## Suggested providers
-
-| Provider | Cost | Good to know |
-|---|---|---|
-| [OpenRouter](https://openrouter.ai/keys) (default) | Free models | About 50 requests a day until you have bought $10 of credit. What a provider does with messages varies, so keep private mode on. |
-| [Groq](https://console.groq.com/keys) (optional backup key) | Free tier | Fast, with tight per-minute limits, so replies and history are kept shorter. |
-| [Ollama](https://ollama.com) (on your PC) | Free | Nothing leaves your computer. Needs a capable PC; set it up as a custom endpoint. |
-
-Google's Gemini API is not recommended: [its terms](https://ai.google.dev/gemini-api/terms) require the paid service for apps offered to users in the EEA, UK or Switzerland, and it is 18+.
 
 ## Privacy
 

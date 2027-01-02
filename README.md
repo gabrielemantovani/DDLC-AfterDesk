@@ -87,7 +87,7 @@ Your settings and chats are stored in `%APPDATA%\AfterDesk` and survive a reinst
 
 ## Models
 
-The default is OpenRouter's free models (about 50 replies a day without credit). A Groq key adds a free backup, and [Ollama](https://ollama.com) keeps everything on your PC. See [suggested providers](docs/GUIDE.md#suggested-providers).
+The default is OpenRouter's free models (about 50 replies a day without credit). A Groq key adds a free backup, and [Ollama](https://ollama.com) keeps everything on your PC. See [Models and API keys](docs/MODELS.md). Windows only: see [Platforms](docs/PLATFORMS.md).
 
 ## Privacy
 
