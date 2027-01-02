@@ -70,7 +70,7 @@ There is also Pong, hangman, piano, 20 Questions, Truth or Dare, storytelling an
 - An option to encrypt saved chats and memories.
 - Upgrades that [keep your settings, chats, outfits and chess games](docs/GUIDE.md#updating-and-reinstalling).
 
-Coming from 4.x? Update from inside the app, or run the installer to get the outfits too. [Changelog](CHANGELOG.md).
+Coming from 4.x? Download and run the new installer. The 4.x app cannot update to 5. [Changelog](CHANGELOG.md).
 
 ## Privacy
 

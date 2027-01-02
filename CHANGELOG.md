@@ -8,7 +8,7 @@
 
 ## 5.0.0 (2027-01-02)
 
-- Installs of 4.x move over with their own updater.
+- Coming from 4.x: run the installer. The 4.x updater cannot move to 5.
 - A new installer: one screen, Cancel that undoes a first install, and an entry in the installed apps list.
 - Moods rewritten to sound like the girls in the game.
 - The installer adds the fan outfits, credited to their artists.
