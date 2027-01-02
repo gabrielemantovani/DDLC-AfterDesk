@@ -13,6 +13,8 @@
 - Uninstalling keeps outfits and chess games unless you choose to delete your data.
 - Settings > API says why another model answered.
 
+Uninstallers from 4.1.0, 5.0.0-alpha.1 and alpha.2 delete added outfits and chess games: copy them first. API keys and encrypted chats do not move to another PC or Windows account.
+
 ## 5.0.0-alpha.1 (2027-01-02)
 
 **If you have 4.x, run the installer.** Its updater cannot install this version.

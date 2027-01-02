@@ -4,7 +4,7 @@
   <p><b>The Literature Club, on your desktop.</b></p>
   <p>Talk with Monika, Sayori, Natsuki or Yuri. Play chess with them, study, or just keep one of them company.</p>
   <p>
-    <a href="https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/download/v4.1.0/DDLC-AfterDesk-Installer-v4.1.0-win-x64.exe"><b>Download 4.1.0 for Windows</b></a>
+    <a href="https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/download/v5.0.0/DDLC-AfterDesk-Installer-v5.0.0-win-x64.exe"><b>Download 5.0.0 for Windows</b></a>
     · <a href="#quick-start">Quick start</a>
     · <a href="docs/GUIDE.md">Guide</a>
     · <a href="https://discord.gg/9fGzjwsUR7">Discord</a>
@@ -20,7 +20,7 @@
 
 You need Windows 10 or 11 and your own copy of DDLC ([ddlc.moe](https://ddlc.moe/) or Steam).
 
-1. Run the [4.1.0 installer](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/download/v4.1.0/DDLC-AfterDesk-Installer-v4.1.0-win-x64.exe) and point it at your DDLC folder. Keep the install out of Program Files and OneDrive.
+1. Run the [5.0.0 installer](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/download/v5.0.0/DDLC-AfterDesk-Installer-v5.0.0-win-x64.exe). It finds DDLC in Steam or your Downloads folder, or links you to the free download.
 2. Pick who answers: a free [OpenRouter](https://openrouter.ai/) key, an OpenAI key, or a model on your own PC. [How to add a key](docs/MODELS.md).
 3. Say hello.
 
@@ -48,21 +48,15 @@ Each of the four plays in her own way. Beat Sayori, Natsuki and Yuri in the club
 
 There is also Pong, hangman, piano, 20 Questions, Truth or Dare, storytelling and a study timer. [Things that are easy to miss](docs/GUIDE.md#easy-to-miss).
 
-## What's new in 4.1.0
+## What's new in 5.0.0
 
-The installer downloads the chess networks for you and checks them. [Changelog](CHANGELOG.md).
-
-## Coming in 5.0.0
-
-These are on the way and are not in the download above:
-
-- An installer that finds DDLC by itself and adds 34 fan outfits, credited to their artists.
-- Right-click reactions for all four (4.1.0 has them for Monika and Yuri).
+- A one-screen installer that adds 34 fan outfits, credited to their artists.
+- Right-click reactions for all four.
 - An outfit browser and a system check.
 - An option to encrypt saved chats and memories.
 - Upgrades that [keep your settings, chats, outfits and chess games](docs/GUIDE.md#updating-and-reinstalling).
 
-Testers can try an [alpha](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases). The [guide](docs/GUIDE.md) already describes 5.0.0.
+Coming from 4.x? Update from inside the app, or run the installer to get the outfits too. [Changelog](CHANGELOG.md).
 
 ## Privacy
 
@@ -72,4 +66,4 @@ With an online model, your messages, name, pronouns, recent history and remember
 
 [Models and API keys](docs/MODELS.md) · [Platforms](docs/PLATFORMS.md) (Windows only) · [Development](docs/DEVELOPING.md) · [Contributing](CONTRIBUTING.md) · [Accessibility](ACCESSIBILITY.md) · [Credits](docs/CREDITS.md) · [MIT licence](LICENSE.txt)
 
-<sub>Screenshots are from the 5.0.0 development build with made-up lines. Fan outfits by the artists in <a href="docs/CREDITS.md#fan-outfits">Credits</a>, from the <a href="https://sites.google.com/view/dokimodding-archive/outfits">DokiModding Archive</a>.</sub>
+<sub>Screenshots are from 5.0.0 with made-up lines. Fan outfits by the artists in <a href="docs/CREDITS.md#fan-outfits">Credits</a>, from the <a href="https://sites.google.com/view/dokimodding-archive/outfits">DokiModding Archive</a>.</sub>
