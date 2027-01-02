@@ -54,7 +54,7 @@ namespace Uninstaller
 
         private static void BeginPipeline()
         {
-            var res = MessageBox.Show("This application will uninstall AfterDesk from your system. Its folder is deleted, including saved chess games (Chess games) and outfits you added. Copy them first if you want them.\r\n\r\nDo you want to proceed?", "Uninstall AfterDesk", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            var res = MessageBox.Show("This application will uninstall AfterDesk from your system. Its folder is deleted. In the next step you choose whether your settings, chats, outfits and saved chess games are kept.\r\n\r\nDo you want to proceed?", "Uninstall AfterDesk", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (res == DialogResult.Yes)
             {
                 RelaunchFromTemp(AskDeleteUserData());
@@ -72,7 +72,7 @@ namespace Uninstaller
             {
                 return false;
             }
-            var res = MessageBox.Show($"Do you also want to delete your AfterDesk settings, chat history and saved API key?\r\n\r\nThey are stored in {userDataDir}. Choose 'No' to keep them in case you install AfterDesk again.", "Delete User Data", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
+            var res = MessageBox.Show($"Do you also want to delete your AfterDesk settings, chat history, saved API key, outfits and chess games?\r\n\r\nThey are stored in {userDataDir}. Choose 'No' to keep them in case you install AfterDesk again.", "Delete User Data", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
             return res == DialogResult.Yes;
         }
 

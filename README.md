@@ -60,6 +60,7 @@ These are on the way and are not in the download above:
 - Right-click reactions for all four (4.1.0 has them for Monika and Yuri).
 - An outfit browser and a system check.
 - An option to encrypt saved chats and memories.
+- Upgrades that [keep your settings, chats, outfits and chess games](docs/GUIDE.md#updating-and-reinstalling).
 
 Testers can try an [alpha](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases). The [guide](docs/GUIDE.md) already describes 5.0.0.
 

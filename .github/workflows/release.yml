@@ -45,6 +45,9 @@ jobs:
             throw "Tag ${{ github.ref_name }} doesn't match the version in AfterDesk/Cargo.toml ($version)."
           }
 
+      - name: Check an upgrade keeps the user's files
+        run: dotnet run --project tests/Upgrade
+
       - name: Build
         shell: pwsh
         run: ./scripts/build.ps1

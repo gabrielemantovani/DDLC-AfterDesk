@@ -270,6 +270,12 @@ namespace Installer
                 StartMenu = ctx.createStartMenuShortcut ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "AfterDesk") : null,
                 Payload = Installation.EmbeddedPayload,
                 Register = Installation.AddToApps,
+                // Looked for now: the old shortcuts are replaced at the end.
+                EarlierInstalls = EarlierInstall.Find(
+                    Environment.GetFolderPath(Environment.SpecialFolder.Desktop),
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "DDLCDesktop"),
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "AfterDesk")),
+                Kept = EarlierInstall.KeptByUninstaller,
             };
 
             Label[] steps = ShowProgress();

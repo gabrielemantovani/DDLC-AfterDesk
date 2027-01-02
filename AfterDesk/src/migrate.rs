@@ -242,6 +242,51 @@ mod tests {
         assert!(!tmp.path().join("new.copying").exists());
     }
 
+    /// An upgrade from 4.x: everything in the old data folder reads the same afterwards,
+    /// through the same code the app loads it with.
+    #[test]
+    fn an_upgrade_keeps_settings_chats_and_memories() {
+        use crate::character::Character;
+        use crate::config::{Config, ConfigStore};
+        use crate::history::{ChatEntry, HistoryRepository, JsonHistoryRepository};
+
+        let tmp = tempfile::tempdir().unwrap();
+        let (old, new) = (tmp.path().join("DDLCDesktop"), tmp.path().join("AfterDesk"));
+        let settings = |dir: &Path| {
+            ConfigStore::with_secrets(
+                dir.join("config.json"),
+                Box::new(crate::secrets::testing::MemorySecrets::default()),
+                Box::new(crate::secrets::testing::MemorySecrets::default()),
+                Box::new(crate::secrets::testing::MemorySecrets::default()),
+            )
+        };
+        let made = Config {
+            user_name: "Player".into(),
+            behaviour_preset: "made-up preset".into(),
+            character: Character::Natsuki,
+            run_on_boot: true,
+            music_enabled: false,
+            ..Config::default()
+        };
+        settings(&old).save(&made);
+        let mut history = JsonHistoryRepository::open(old.join("data/chat_sessions.json"));
+        history.append(Character::Yuri, ChatEntry::user_action("a made-up chat"));
+        drop(history);
+        fs::write(old.join("data/memories.json"), "made-up memories").unwrap();
+        fs::write(old.join("data/keepsakes.json"), "made-up keepsakes").unwrap();
+        fs::create_dir_all(old.join("Chess games")).unwrap();
+        fs::write(old.join("Chess games/one.pgn"), "1. e4").unwrap();
+
+        copy_whole(&old, &new).unwrap();
+
+        assert!(same_contents(&old, &new).unwrap());
+        let read = settings(&new).load();
+        assert_eq!((read.user_name, read.behaviour_preset), (made.user_name, made.behaviour_preset));
+        assert!(read.character == Character::Natsuki && read.run_on_boot && !read.music_enabled);
+        let history = JsonHistoryRepository::open(new.join("data/chat_sessions.json"));
+        assert_eq!(history.entries(Character::Yuri).len(), 1);
+    }
+
     #[test]
     fn moves_old_data_once() {
         let (_tmp, old, new) = setup();

@@ -9,6 +9,7 @@
 - [When they speak first](#when-they-speak-first)
 - [Memory and history](#memory-and-history)
 - [Outfits](#outfits)
+- [Updating and reinstalling](#updating-and-reinstalling)
 - [Chess networks](#chess-networks)
 - [Privacy](#privacy)
 - [Troubleshooting](#troubleshooting)
@@ -134,7 +135,15 @@ Only outfit names the app knows are shown; **Add outfit** lists the missing ones
 
 Downloads often use other file names or one image for the whole body, so you may have to rename or cut them. A file that is missing is replaced by the uniform's.
 
-Reinstalling and updating keep your outfit folders. **Uninstalling deletes them**, and your saved chess games, so copy them first.
+See [Updating and reinstalling](#updating-and-reinstalling).
+
+## Updating and reinstalling
+
+Updating in the app, or running a newer installer over the old one, keeps your settings, chats, memories, keepsakes, preset, API keys, added outfits, saved chess games and start-with-Windows choice.
+
+- **From 4.x:** the installer also brings your outfits and chess games over from the old `DDLCDesktop` folder, which stays as it was.
+- **Uninstalling:** unless you choose to delete your data, outfits and chess games are set aside in `%APPDATA%\AfterDesk-kept` and come back with the next install. This needs the 5.0.0 uninstaller. Older uninstallers delete them, so copy them first.
+- **Not kept:** changes you made to the game's own art, music or fonts inside the app's folder, which are unpacked afresh from your copy of DDLC. API keys and encrypted chats stay with your Windows account, so neither moves to another PC or account, and versions without **Encrypt chats** cannot read encrypted ones.
 
 ## Chess networks
 

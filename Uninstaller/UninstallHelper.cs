@@ -18,11 +18,48 @@ namespace Uninstaller
         private static string OldUserDataDir =>
             Path.Combine(Path.GetDirectoryName(UserDataDir)!, "DDLCDesktop");
 
+        /// <summary>Where outfits and chess games wait for the next install (Installer/EarlierInstall.cs).</summary>
+        private static string KeptDir => Path.Combine(Path.GetDirectoryName(UserDataDir)!, "AfterDesk-kept");
+
+        /// <summary>Copies the outfits and saved chess games of an install into <paramref name="kept"/>.</summary>
+        public static void KeepFiles(string installPath, string kept)
+        {
+            foreach (string part in (string[])[Path.Combine("assets", "images"), "Chess games"])
+            {
+                string from = Path.Combine(installPath, part);
+                if (!Directory.Exists(from))
+                {
+                    continue;
+                }
+                foreach (string file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+                {
+                    string relative = Path.GetRelativePath(installPath, file);
+                    // assets\images\<character>\<outfit>\file: only what lies in an outfit's folder.
+                    if (part != "Chess games" && relative.Split(Path.DirectorySeparatorChar).Length < 5)
+                    {
+                        continue;
+                    }
+                    string target = Path.Combine(kept, relative);
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    File.Copy(file, target, overwrite: true);
+                }
+            }
+        }
+
         /// <summary>Whether there is anything of the user's to offer deleting.</summary>
         public static bool HasUserData => Directory.Exists(UserDataDir) || Directory.Exists(OldUserDataDir) || HasSavedApiKey();
 
         public static void Uninstall(string installPath, bool deleteUserData)
         {
+            // First, so that nothing is removed if it fails.
+            if (!deleteUserData)
+            {
+                KeepFiles(installPath, KeptDir);
+            }
+            else if (Directory.Exists(KeptDir))
+            {
+                Directory.Delete(KeptDir, recursive: true);
+            }
             CleanRegistry();
             CleanShortcuts();
             DeleteFiles(installPath);

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Upgrades made-up installs with the installer's and uninstaller's own code:
+       dotnet run, from anywhere. Writes only to a temporary folder and one test registry key. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="..\..\Installer\*.cs" Exclude="..\..\Installer\Program.cs;..\..\Installer\MainForm*.cs" />
+    <Compile Include="..\..\Uninstaller\UninstallHelper.cs" />
+  </ItemGroup>
+</Project>

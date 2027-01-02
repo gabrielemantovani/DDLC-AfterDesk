@@ -9,6 +9,8 @@
 - Right-click reactions for all four girls.
 - An outfit browser with the artists' names, and a system check.
 - An option to encrypt saved chats and memories.
+- Upgrading from 4.x brings outfits and chess games along, and moves start-with-Windows to the new app.
+- Uninstalling keeps outfits and chess games unless you choose to delete your data.
 - Settings > API says why another model answered.
 
 ## 5.0.0-alpha.1 (2027-01-02)

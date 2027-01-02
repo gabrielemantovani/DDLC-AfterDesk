@@ -22,6 +22,10 @@ namespace Installer
         public string? StartMenu { get; init; }
         /// <summary>Lists the app under Windows' installed apps; null to leave that alone.</summary>
         public Action<string>? Register { get; init; }
+        /// <summary>Folders whose outfits and chess games are brought along.</summary>
+        public IReadOnlyList<string> EarlierInstalls { get; init; } = [];
+        /// <summary>What the uninstaller kept, removed once it is all back.</summary>
+        public string? Kept { get; init; }
         /// <summary>The app's files, as a zip.</summary>
         public required Func<Stream> Payload { get; init; }
         public Func<string, CancellationToken, Task<bool>> ChessNetworks { get; init; } = (folder, token) => MaiaNetworks.Download(folder, token: token);
@@ -70,6 +74,7 @@ namespace Installer
             key.SetValue("InstallLocation", folder);
             key.SetValue("NoModify", 1);
             key.SetValue("NoRepair", 1);
+            EarlierInstall.MoveAutostart(folder);
         }
 
         private static long FreeSpace(string folder)
@@ -125,6 +130,8 @@ namespace Installer
                 step(1);
                 GameAssets.Extract(GameFolder, assets, GameAssets.RequiredRpas, token.ThrowIfCancellationRequested);
                 GameAssets.RestoreOutfits(assets, kept);
+                // Before the downloads, so that the user's own files are the ones that stay.
+                CarryOver();
 
                 step(2);
                 if (!await ChessNetworks(Path.Combine(assets, "chess"), token))
@@ -155,6 +162,23 @@ namespace Installer
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
                 }
                 throw;
+            }
+        }
+
+        private void CarryOver()
+        {
+            foreach (string old in EarlierInstalls)
+            {
+                try
+                {
+                    EarlierInstall.CopyInto(old, Folder);
+                    if (string.Equals(old, Kept, StringComparison.OrdinalIgnoreCase))
+                        Directory.Delete(old, true);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                    Notes.Add($"Some outfits or chess games could not be copied ({e.Message}). They are still in {old}.");
+                }
             }
         }
 

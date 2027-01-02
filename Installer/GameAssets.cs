@@ -7,7 +7,7 @@ namespace Installer
         public static readonly string[] RequiredRpas = ["images.rpa", "audio.rpa", "fonts.rpa"];
 
         public static readonly string[] Folders = ["images", "gui", "sfx", "bgm"];
-        private static readonly string[] Characters = ["monika", "yuri", "natsuki", "sayori"];
+        public static readonly string[] Characters = ["monika", "yuri", "natsuki", "sayori"];
 
         /// <summary>
         /// Unpacks what the app uses of the game's archives into <paramref name="assets"/>. The
