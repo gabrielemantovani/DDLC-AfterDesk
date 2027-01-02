@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.0.1 (unreleased)
+
+- The uninstaller is no longer compressed, which is what got the update zips flagged by Bkav.
+
 ## 5.0.0 (2027-01-02)
 
 - Installs of 4.x move over with their own updater.

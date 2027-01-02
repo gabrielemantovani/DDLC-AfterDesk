@@ -64,7 +64,7 @@ function Build-Crate([string]$folder, [string]$exeName, [string]$destination) {
 }
 
 # Publishes a .NET project as one self-contained win-x64 exe and returns its path.
-function Publish-DotNet([string]$project, [string]$exeName) {
+function Publish-DotNet([string]$project, [string]$exeName, [string]$compress = "true") {
     $publishDir = Join-Path $buildRoot "publish\$([IO.Path]::GetFileNameWithoutExtension($project))"
     if (Test-Path $publishDir) {
         Remove-Item $publishDir -Recurse -Force
@@ -79,7 +79,7 @@ function Publish-DotNet([string]$project, [string]$exeName) {
         "--self-contained", "true",
         "--output", $publishDir,
         "-p:PublishSingleFile=true",
-        "-p:EnableCompressionInSingleFile=true",
+        "-p:EnableCompressionInSingleFile=$compress",
         "-p:IncludeNativeLibrariesForSelfExtract=true",
         "-p:PublishReadyToRun=false"
     )
@@ -123,7 +123,8 @@ Write-Step "2/6 Building Updater"
 Build-Crate "Updater" "Updater.exe" (Join-Path $stage "Updater.exe")
 
 Write-Step "3/6 Publishing Uninstaller"
-$uninstaller = Publish-DotNet "Uninstaller\Uninstaller.csproj" "Uninstaller.exe"
+# Uncompressed: compressed, it gets the update zips flagged by Bkav.
+$uninstaller = Publish-DotNet "Uninstaller\Uninstaller.csproj" "Uninstaller.exe" -compress "false"
 Copy-Item $uninstaller (Join-Path $stage "Uninstaller.exe") -Force
 
 Write-Step "4/6 Zipping $name.zip"

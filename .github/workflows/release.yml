@@ -68,7 +68,9 @@ jobs:
           api=https://www.virustotal.com/api/v3
           vt() { sleep 16; curl -sSf --retry 3 -H "x-apikey: $VT_API_KEY" "$@"; }  # free tier: 4 requests a minute
           bad=0
-          for f in build/pkg/*.zip build/installer/*.exe; do
+          # The app alone, to tell its own detections from the rest's. Reported, never fatal.
+          mkdir -p build/scan && 7z a -bso0 build/scan/AfterDesk-exe-only.zip ./build/AfterDesk-v*/AfterDesk.exe
+          for f in build/pkg/*.zip build/installer/*.exe build/scan/*.zip; do
             url=$(vt "$api/files/upload_url" | jq -r .data)
             id=$(vt -F "file=@$f" "$url" | jq -r .data.id)
             status=
@@ -82,7 +84,8 @@ jobs:
             if [ "$status" != completed ]; then echo "::error::$name: scan did not finish, see $link"; bad=1; continue; fi
             hits=$(jq -r '[.data.attributes.results[] | select(.category=="malicious") | .engine_name] | join(", ")' <<<"$r")
             n=$(jq '[.data.attributes.results[] | select(.category=="malicious")] | length' <<<"$r")
-            echo "- [$name]($link): $n detections ${hits}" >> "$GITHUB_STEP_SUMMARY"
+            echo "- [$name]($link): $n detections ${hits}" | tee -a "$GITHUB_STEP_SUMMARY"
+            [ "$name" = AfterDesk-exe-only.zip ] && continue
             if [ "$n" -ge 3 ] || grep -q Microsoft <<<"$hits"; then echo "::error::$name flagged by $hits"; bad=1
             elif [ "$n" -gt 0 ]; then echo "::warning::$name flagged by $hits"; fi
           done
