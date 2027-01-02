@@ -1,0 +1,46 @@
+# Installs the published files on a throwaway Windows machine. Start it by hand (Actions > Install test).
+name: Install test
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published version to test
+        default: "5.0.2"
+  push:
+    branches: [debug/vm-test]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [fresh-default, fresh-programfiles, upgrade-31]
+    steps:
+      - uses: actions/checkout@v4
+      - if: matrix.scenario == 'upgrade-31'
+        uses: actions/checkout@v4
+        with:
+          ref: v3.1.0
+          path: v31
+      - if: matrix.scenario == 'upgrade-31'
+        name: Build 3.1.0
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo build --release --manifest-path v31/DDLCDesktop/Cargo.toml
+          dotnet publish v31/Uninstaller/Uninstaller.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o v31/un
+          New-Item -ItemType Directory old-build | Out-Null
+          Copy-Item v31/DDLCDesktop/target/release/DDLCDesktop.exe, v31/un/Uninstaller.exe old-build
+      - name: Run
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./tests/vm/run.ps1 -Scenario ${{ matrix.scenario }} -Version "${{ inputs.version || '5.0.2' }}"
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.scenario }}
+          path: vm-out
