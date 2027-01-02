@@ -1,9 +1,12 @@
-﻿namespace Installer
+namespace Installer
 {
     /// <summary>The files of the user's own game, and of the user's own in an earlier install.</summary>
     internal static class GameAssets
     {
-        private static readonly string[] Folders = ["images", "gui", "sfx", "bgm"];
+        /// <summary>The archives the game assets are extracted from.</summary>
+        public static readonly string[] RequiredRpas = ["images.rpa", "audio.rpa", "fonts.rpa"];
+
+        public static readonly string[] Folders = ["images", "gui", "sfx", "bgm"];
         private static readonly string[] Characters = ["monika", "yuri", "natsuki", "sayori"];
 
         /// <summary>

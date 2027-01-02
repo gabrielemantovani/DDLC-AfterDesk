@@ -14,12 +14,12 @@ namespace Installer
         /// Unpacks them into <paramref name="images"/>, leaving any file already there as it is.
         /// False if they could not be fetched.
         /// </summary>
-        public static async Task<bool> Download(string images, string source = Source)
+        public static async Task<bool> Download(string images, string source = Source, CancellationToken token = default)
         {
             try
             {
                 using HttpClient http = new() { Timeout = TimeSpan.FromMinutes(5) };
-                using ZipArchive zip = new(new MemoryStream(await http.GetByteArrayAsync(source).ConfigureAwait(false)));
+                using ZipArchive zip = new(new MemoryStream(await http.GetByteArrayAsync(source, token).ConfigureAwait(false)));
                 Unpack(zip, images);
                 return true;
             }

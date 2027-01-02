@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Windows.Forms;
@@ -34,7 +34,8 @@ namespace Uninstaller
 
         private static void ValidateEnv()
         {
-            Process[] activeProcesses = Process.GetProcessesByName("AfterDesk");
+            // DDLCDesktop is the app's name in a folder that was updated from 4.x.
+            Process[] activeProcesses = [.. Process.GetProcessesByName("AfterDesk"), .. Process.GetProcessesByName("DDLCDesktop")];
             if (activeProcesses.Length > 0)
             {
                 MessageBox.Show("AfterDesk is currently running. Please close the application before uninstalling.", "Uninstall Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
@@ -43,7 +44,7 @@ namespace Uninstaller
             }
 
             string installDir = AppDomain.CurrentDomain.BaseDirectory;
-            if (!File.Exists(Path.Combine(installDir, "AfterDesk.exe")))
+            if (!File.Exists(Path.Combine(installDir, "AfterDesk.exe")) && !File.Exists(Path.Combine(installDir, "DDLCDesktop.exe")))
             {
                 MessageBox.Show("AfterDesk does not appear to be installed in this directory. Please run this uninstaller from the AfterDesk installation directory.", "Uninstall Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 Environment.Exit(0);

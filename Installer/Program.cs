@@ -9,9 +9,15 @@ namespace Installer
         [STAThread]
         static void Main(string[] args)
         {
+            // Two at once would write over each other.
+            using Mutex mutex = new(true, @"Local\AfterDesk.Setup", out bool first);
+            if (!first && !Elevation.IsElevated)
+            {
+                MessageBox.Show("AfterDesk Setup is already open.", "AfterDesk Setup");
+                return;
+            }
             ApplicationConfiguration.Initialize();
-            InstallerContext ctx = InstallerContext.FromArgs(args, out int startPage);
-            Application.Run(new MainForm(ctx, startPage));
+            Application.Run(new MainForm(InstallerContext.FromArgs(args)));
         }
     }
 }

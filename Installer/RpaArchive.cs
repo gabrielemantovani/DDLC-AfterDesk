@@ -15,6 +15,17 @@ namespace Installer
         /// </summary>
         public static void Extract(string archive, string destination, IReadOnlyCollection<string> folders)
         {
+            // A cut-off or broken archive shows up in many ways; all of them are bad data.
+            try { Unpack(archive, destination, folders); }
+            catch (Exception e) when (e is EndOfStreamException or FormatException or InvalidCastException
+                or KeyNotFoundException or ArgumentException or OverflowException)
+            {
+                throw new InvalidDataException($"{Path.GetFileName(archive)} is damaged.", e);
+            }
+        }
+
+        private static void Unpack(string archive, string destination, IReadOnlyCollection<string> folders)
+        {
             using FileStream file = File.OpenRead(archive);
             byte[] header = new byte[34];
             file.ReadExactly(header);

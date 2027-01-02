@@ -3,6 +3,7 @@
 ## 5.0.0 (2027-01-02)
 
 - Installs of 4.x move over with their own updater.
+- A new installer: one screen, Cancel that undoes a first install, and an entry in the installed apps list.
 - Moods rewritten to sound like the girls in the game.
 - The installer adds the fan outfits, credited to their artists.
 
@@ -66,4 +67,4 @@ The app is now called DDLC AfterDesk. Your settings, chats and saved keys carry 
 
 ## Before the fork
 
-Versions 0.2.0 to 3.1.0 were released as [DDLC Desktop](https://github.com/swzldev/DDLCDesktop) by swzldev.
+Versions 0.2.0 to 3.1.0 came from the original project, credited in [Credits](docs/CREDITS.md).

@@ -46,7 +46,7 @@ cargo test
 
 1. Set the same version in `AfterDesk/Cargo.toml` and `Updater/Cargo.toml`.
 2. Update `CHANGELOG.md`.
-3. Push a tag such as `v4.0.0`. GitHub Actions builds the files and creates a draft release.
+3. Push a tag such as `v5.0.0`. GitHub Actions builds the files and creates a draft release.
 4. Install the draft on a clean Windows user account, then publish it.
 
 `scripts/build.ps1` also builds locally and needs the .NET 10 SDK.

@@ -1,4 +1,4 @@
-﻿using System.Security;
+using System.Security;
 
 namespace Installer
 {
@@ -10,20 +10,6 @@ namespace Installer
     /// </summary>
     internal static class FolderAccess
     {
-        /// <summary>Whether the file exists and can be opened for reading.</summary>
-        public static bool CanReadFile(string path)
-        {
-            try
-            {
-                using FileStream _ = File.OpenRead(path);
-                return true;
-            }
-            catch (Exception e) when (IsAccessError(e))
-            {
-                return false;
-            }
-        }
-
         /// <summary>
         /// Whether files and folders can be created, written and deleted in
         /// <paramref name="folder"/>. Tested with a temporary folder that is removed again.

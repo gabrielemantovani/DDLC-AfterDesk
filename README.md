@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./assets/logo-circle.png" alt="DDLC AfterDesk logo" height="180" />
+  <img src="./assets/readme-banner.png" alt="DDLC AfterDesk logo" width="320" />
   <h1>DDLC AfterDesk</h1>
   <p><b>A DDLC fangame that lives on your desktop.</b></p>
 </div>
@@ -15,8 +15,6 @@ Monika, Sayori, Natsuki or Yuri sits on your desktop with the game's textbox, fo
 <p align="center"><a href="#install"><b>Install</b></a> · <a href="https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/latest"><b>Download</b></a> · <a href="https://discord.gg/9fGzjwsUR7"><b>Discord</b></a> · <a href="docs/GUIDE.md"><b>Guide</b></a></p>
 
 ## What AfterDesk adds
-
-It started from version 3.1.0 of [Max Tasker's desktop companion](https://github.com/swzldev/DDLCDesktop) and keeps what made it good.
 
 - **The whole club:** group chats with all four, and NOU with everyone.
 - **Chess:** four opponents at different Maia levels, named openings, a championship, watched games and PGN export.
@@ -76,7 +74,9 @@ There is also "I'm off to...", so they know where you went. Right-click Monika o
 
 ## Install
 
-1. Download `DDLC-AfterDesk-Installer-v<version>-win-x64.exe` from the [latest release](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/latest).
+The stable version is [4.1.0](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/latest). Version 5.0.0 is in [early alpha](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/tag/v5.0.0-alpha.1): the steps and notes below describe 5.0.0.
+
+1. Download `DDLC-AfterDesk-Installer-v<version>-win-x64.exe` from the [releases page](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases).
 2. Run it. The installer is not code-signed, so Windows or your antivirus may warn you. Check that the file came from the page above, and compare its SHA-256 with the one in the release notes (`Get-FileHash <file>` in PowerShell).
 3. It finds DDLC in Steam or your Downloads folder, or links to the free download at ddlc.moe and picks it up. It also downloads the [chess networks](docs/GUIDE.md#chess-networks) from GitHub.
 4. Follow the setup in the textbox.
@@ -104,4 +104,4 @@ With an online model, your messages, your name and pronouns, recent history and 
 
 Fan outfits by the artists listed in [Credits](docs/CREDITS.md#fan-outfits), from the [DokiModding Archive](https://sites.google.com/view/dokimodding-archive/outfits).
 
-DDLC AfterDesk started as a fork of [the project by Max Tasker (swzldev)](https://github.com/swzldev/DDLCDesktop), who made the original app, installer and updater. The code is under the [MIT licence](LICENSE.txt).
+The code is under the [MIT licence](LICENSE.txt).

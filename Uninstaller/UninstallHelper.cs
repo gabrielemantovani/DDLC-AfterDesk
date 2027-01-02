@@ -1,4 +1,4 @@
-﻿using Microsoft.Win32;
+using Microsoft.Win32;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Security;
@@ -107,6 +107,8 @@ namespace Uninstaller
             using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RUN_KEY, writable: true);
             key?.DeleteValue(APP_NAME, throwOnMissingValue: false);
             key?.DeleteValue("DDLCDesktop", throwOnMissingValue: false);
+            // The entry in Windows' list of installed apps (the installer's Installation.AppsKey).
+            Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\AfterDesk", throwOnMissingSubKey: false);
         }
 
         private static void CleanShortcuts()

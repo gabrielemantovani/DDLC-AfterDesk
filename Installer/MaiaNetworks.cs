@@ -25,7 +25,7 @@ namespace Installer
         /// Downloads the files into <paramref name="folder"/>. Returns false if any could not be
         /// fetched or did not match its checksum; such a file is not written.
         /// </summary>
-        public static async Task<bool> Download(string folder, string source = Source)
+        public static async Task<bool> Download(string folder, string source = Source, CancellationToken token = default)
         {
             try
             {
@@ -33,7 +33,7 @@ namespace Installer
                 using HttpClient http = new() { Timeout = TimeSpan.FromSeconds(30) };
                 foreach (var (name, path, sha256) in Files)
                 {
-                    byte[] bytes = await http.GetByteArrayAsync(source + path).ConfigureAwait(false);
+                    byte[] bytes = await http.GetByteArrayAsync(source + path, token).ConfigureAwait(false);
                     if (path.EndsWith(".gz"))
                     {
                         using GZipStream gzip = new(new MemoryStream(bytes), CompressionMode.Decompress);

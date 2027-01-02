@@ -7,8 +7,11 @@ namespace Installer
     {
         public const string DownloadPage = "https://ddlc.moe/";
 
+        /// <summary>Where the archives from a downloaded zip are put.</summary>
+        public static readonly string ZipFolder = Path.Combine(Path.GetTempPath(), "AfterDesk-ddlc");
+
         public static bool IsGame(string folder) =>
-            !string.IsNullOrEmpty(folder) && AssetsPage.RequiredRpas.All(rpa => File.Exists(Path.Combine(folder, "game", rpa)));
+            !string.IsNullOrEmpty(folder) && GameAssets.RequiredRpas.All(rpa => File.Exists(Path.Combine(folder, "game", rpa)));
 
         public static string? Find() => Steam() ?? InDownloads();
 
@@ -70,11 +73,11 @@ namespace Installer
         /// </summary>
         public static string? FromZip(string zip)
         {
-            string folder = Path.Combine(Path.GetTempPath(), "AfterDesk-ddlc");
+            string folder = ZipFolder;
             try
             {
                 using ZipArchive archive = ZipFile.OpenRead(zip);
-                var wanted = AssetsPage.RequiredRpas
+                var wanted = GameAssets.RequiredRpas
                     .Select(rpa => archive.Entries.FirstOrDefault(e => ("/" + e.FullName).EndsWith("/game/" + rpa, StringComparison.OrdinalIgnoreCase)))
                     .ToList();
                 if (wanted.Any(entry => entry == null))

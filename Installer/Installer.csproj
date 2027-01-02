@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -6,47 +6,13 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
-    <ApplicationIcon>Resources\afterdesk-gamelogo.ico</ApplicationIcon>
+    <ApplicationIcon>Resources\afterdesk.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>
-    <None Remove="Resources\Private\AfterDesk.zip" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Content Include="Resources\afterdesk-gamelogo.ico" />
-  </ItemGroup>
-
-  <ItemGroup>
     <EmbeddedResource Include="Resources\Private\AfterDesk.zip" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Update="InstallPage.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Update="FinishedPage.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Update="OptionsPage.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-    <Compile Update="Properties\Resources.Designer.cs">
-      <DesignTime>True</DesignTime>
-      <AutoGen>True</AutoGen>
-      <DependentUpon>Resources.resx</DependentUpon>
-    </Compile>
-    <Compile Update="AssetsPage.cs">
-      <SubType>UserControl</SubType>
-    </Compile>
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Update="Properties\Resources.resx">
-      <Generator>ResXFileCodeGenerator</Generator>
-      <LastGenOutput>Resources.Designer.cs</LastGenOutput>
-    </EmbeddedResource>
+    <EmbeddedResource Include="Resources\logo.png" />
   </ItemGroup>
 
 </Project>
