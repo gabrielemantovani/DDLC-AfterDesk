@@ -16,6 +16,7 @@ def rpa(path, files):
 game = os.path.join(sys.argv[1], "game")
 os.makedirs(game, exist_ok=True)
 font = open(r"C:\Windows\Fonts\arial.ttf", "rb").read()
-rpa(os.path.join(game, "images.rpa"), {f"images/{c}/1l.png": png() for c in ("monika", "yuri", "natsuki", "sayori")})
+rpa(os.path.join(game, "images.rpa"), {**{f"images/{c}/1l.png": png() for c in ("monika", "yuri", "natsuki", "sayori")},
+                               **{f"gui/{n}.png": png() for n in ("textbox", "frame", "namebox", "button/choice_idle_background", "button/choice_hover_background")}})
 rpa(os.path.join(game, "audio.rpa"), {"bgm/1.ogg": b"x", "sfx/select.ogg": b"x"})
 rpa(os.path.join(game, "fonts.rpa"), {"gui/font/Aller_Rg.ttf": font})

@@ -19,6 +19,7 @@ function Save-Screen($name) {
     $g.Dispose(); $bmp.Dispose()
 }
 $auto = [Windows.Automation.AutomationElement]
+Add-Type -Namespace Win32 -Name Native -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b);'
 function Find-Named($title, $name, $seconds = 60) {
     $until = (Get-Date).AddSeconds($seconds)
     do {
@@ -37,7 +38,9 @@ function Press($title, $button, $label, $seconds = 60) {
     $hit = Find-Named $title $button $seconds
     if (-not $hit) { Save-Screen "missing-$label"; throw "No '$button' in '$title'" }
     Save-Screen $label
-    $hit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+    # Message box buttons refuse Invoke on the runner; a click message does the same.
+    try { $hit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
+    catch { [Win32.Native]::PostMessage([IntPtr]$hit.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
     Start-Sleep 1
 }
 function Get-State($folder) {
@@ -49,7 +52,7 @@ function Get-State($folder) {
         'desktop shortcut AfterDesk' = @(Get-ChildItem "$([Environment]::GetFolderPath('Desktop'))\*AfterDesk*.lnk" -ErrorAction Ignore).Count -gt 0
         'start menu folder AfterDesk' = Test-Path "$([Environment]::GetFolderPath('Programs'))\AfterDesk"
         'installed-apps entry' = Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\AfterDesk'
-        'start with Windows' = $null -ne (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').AfterDesk
+        'start with Windows' = $null -ne (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction Ignore).AfterDesk
         'saved key (AfterDesk)' = [bool](cmdkey /list | Select-String 'api_key.AfterDesk')
         'saved key (old name)' = [bool](cmdkey /list | Select-String 'api_key.DDLCDesktop')
     }
@@ -127,7 +130,7 @@ if ($Scenario -eq 'upgrade-31') {
     Check 'all chats read the same' ((& $chats "$fixture\chat_sessions.json") -eq (& $chats "$env:APPDATA\AfterDesk\data\chat_sessions.json"))
     Check 'added outfit brought along' (Test-Path "$folder\assets\images\monika\mine\1l.png")
     Check 'API key copied to the new name' ([bool](cmdkey /list | Select-String 'api_key.AfterDesk'))
-    Check 'start with Windows moved' ($null -ne (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run').AfterDesk)
+    Check 'start with Windows moved' ($null -ne (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction Ignore).AfterDesk)
 
     Say 'Uninstalling 3.1.0, keeping its data:'
     Start-Process "$old\Uninstaller.exe" -WorkingDirectory $old
