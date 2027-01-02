@@ -174,4 +174,4 @@ API keys are kept in the Windows Credential Manager. Read `log.txt` before you s
 | Settings or chats are gone | Quit, then look for a `.bak` file next to the original |
 | Starting the app does nothing | It is already running; check the tray |
 
-Report bugs in [Issues](https://github.com/gabrielemantovani/DDLCDesktop/issues).
+Report bugs in [Issues](https://github.com/gabrielemantovani/DDLC-AfterDesk/issues) or on [Discord](https://discord.gg/9fGzjwsUR7).

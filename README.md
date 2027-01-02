@@ -12,6 +12,17 @@
 
 Monika, Sayori, Natsuki or Yuri sits on your desktop with the game's textbox, fonts, sounds and music. Talk to her, play something, study, or leave her there for company.
 
+<p align="center"><a href="#install"><b>Install</b></a> · <a href="https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/latest"><b>Download</b></a> · <a href="https://discord.gg/9fGzjwsUR7"><b>Discord</b></a> · <a href="docs/GUIDE.md"><b>Guide</b></a></p>
+
+## What AfterDesk adds
+
+It started from [DDLC Desktop](https://github.com/swzldev/DDLCDesktop) 3.1.0 by Max Tasker and keeps its desktop companion.
+
+- **The whole club:** group chats with all four, and NOU with everyone.
+- **Chess:** four opponents at different Maia levels, named openings, a championship, watched games and PGN export.
+- **Games and study:** NOU, hangman, Pong, piano, the poem game and a study timer.
+- **Memory and privacy:** facts that survive a reset, and private mode on by default.
+
 | Talking | Choosing a reply |
 |---|---|
 | ![Monika and the textbox](docs/screenshots/textbox.png) | ![Three reply choices](docs/screenshots/choices.png) |
@@ -32,42 +43,45 @@ The [guide](docs/GUIDE.md#chess) has the rules of the championship.
 
 ## What you can do
 
-Type your own messages or pick from the game-style choices. An AI model that you choose writes the replies; there are free ones, and you can run one on your own computer. The characters remember facts about you, even after you reset a chat.
+Type your own messages or pick from the game-style choices. An AI model that you choose writes the replies; there are free ones, and you can run one on your own computer.
 
-The program plays the games itself, so a chat model never has to guess a chess move:
+| Played by the program, no AI model | Written with the AI model |
+|---|---|
+| Chess, NOU, hangman, Pong, piano | Conversations and group chats |
+| Study timer | 20 Questions, Truth or Dare, storytelling |
+| | The poem game's poem, and scenes such as a movie night |
 
-- chess (above)
-- NOU, hangman, Pong, a piano and the poem game
-- 20 Questions, Truth or Dare and storytelling
+There is also "I'm off to...", so they know where you went. Right-click Monika or Yuri to pat her head, boop her nose or hold her hand; Sayori and Natsuki have no touch reactions yet. They blink and breathe, have small habits, and pick what to wear if you [add outfits](docs/GUIDE.md#outfits). There are [more things to find](docs/GUIDE.md#easy-to-miss).
+
+![All four club members talking](docs/screenshots/group.png)
+
+<details>
+<summary>More screenshots</summary>
 
 ![The list of games](docs/screenshots/games.png)
+
+![A game of NOU with all four](docs/screenshots/nou.png)
 
 | Poem game | Settings |
 |---|---|
 | ![Picking words for a poem](docs/screenshots/poem.png) | ![The settings row](docs/screenshots/settings.png) |
 
-You can call the other members over and talk as a group, or play NOU with all of them.
-
-![All four club members talking](docs/screenshots/group.png)
-
-![A game of NOU with all four](docs/screenshots/nou.png)
-
-There is also a study timer (25 or 50 minutes), scenes such as a club meeting or a movie night, and "I'm off to...", so they know where you went. Right-click Monika or Yuri to pat her head, boop her nose or hold her hand. They blink and breathe, have small habits, and pick what to wear if you [add outfits](docs/GUIDE.md#outfits). There are [more things to find](docs/GUIDE.md#easy-to-miss).
+</details>
 
 ## What you need
 
 - Windows 10 or 11
-- Your own copy of Doki Doki Literature Club
+- Your own copy of Doki Doki Literature Club, from [ddlc.moe](https://ddlc.moe/) or Steam
 - A free [OpenRouter](https://openrouter.ai/) key, an OpenAI key, or a local OpenAI-compatible server such as LM Studio or Ollama
 
 ## Install
 
-1. Download `DDLCDesktop-OfflineInstaller-v<version>-win-x64.exe` from [Releases](https://github.com/gabrielemantovani/DDLCDesktop/releases).
-2. Run it. The installer is not code-signed, so Windows or your antivirus may warn you. Check that the file came from the page above before you allow it.
+1. Download `DDLC-AfterDesk-Installer-v<version>-win-x64.exe` from the [latest release](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/latest).
+2. Run it. The installer is not code-signed, so Windows or your antivirus may warn you. Check that the file came from the page above, and compare its SHA-256 with the one in the release notes (`Get-FileHash <file>` in PowerShell).
 3. Point it at your DDLC folder. Keep the install folder out of Program Files and OneDrive. It also downloads the [chess networks](docs/GUIDE.md#chess-networks) from GitHub.
 4. Follow the setup in the textbox.
 
-Your settings and chats are stored in `%APPDATA%\DDLCDesktop` and survive a reinstall.
+Your settings and chats are stored in `%APPDATA%\DDLCDesktop`, the same folder DDLC Desktop uses, and survive a reinstall.
 
 ## Privacy
 
