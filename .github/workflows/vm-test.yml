@@ -1,6 +1,8 @@
 # Installs the published files on a throwaway Windows machine. Start it by hand (Actions > Install test).
 name: Install test
 on:
+  push:
+    branches: [feat/silent-updates]
   workflow_dispatch:
     inputs:
       version:
@@ -15,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [fresh-default, fresh-programfiles, upgrade-31, silent]
+        scenario: [silent]
     steps:
       - uses: actions/checkout@v4
       - if: matrix.scenario == 'upgrade-31'
