@@ -3,6 +3,8 @@
 ## 5.0.1 (unreleased)
 
 - The uninstaller is no longer compressed, which is what got the update zips flagged by Bkav.
+- The uninstaller asks for administrator permission only when the folder needs it.
+- Every program now names itself and says which permissions it needs.
 
 ## 5.0.0 (2027-01-02)
 
