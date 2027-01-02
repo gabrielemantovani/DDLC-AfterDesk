@@ -5,9 +5,7 @@ on:
     inputs:
       version:
         description: Published version to test
-        default: "5.0.2"
-  push:
-    branches: [debug/vm-test]
+        default: "5.0.3"
 permissions:
   contents: read
 jobs:
@@ -39,7 +37,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: ./tests/vm/run.ps1 -Scenario ${{ matrix.scenario }} -Version "${{ inputs.version || '5.0.2' }}"
+        run: ./tests/vm/run.ps1 -Scenario ${{ matrix.scenario }} -Version "${{ inputs.version }}"
       - if: always()
         uses: actions/upload-artifact@v4
         with:

@@ -90,6 +90,10 @@ pub fn init(path: &Path) {
         let _ = fs::rename(path, old);
     }
 
+    // On a first start the user folder isn't there yet.
+    if let Some(folder) = path.parent() {
+        let _ = fs::create_dir_all(folder);
+    }
     let file = OpenOptions::new().create(true).append(true).open(path).ok();
     let logger = FileLogger {
         file: Mutex::new(file),
@@ -105,6 +109,14 @@ pub fn init(path: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_first_start_has_a_log_before_its_folder_exists() {
+        let tmp = tempfile::tempdir().unwrap();
+        let log = tmp.path().join("AfterDesk/log.txt");
+        init(&log);
+        assert!(log.is_file());
+    }
 
     #[test]
     fn keys_and_account_ids_stay_out_of_the_log() {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.0.3 (unreleased)
+
+- The very first start now writes its log, so a problem there can be looked into.
+
 ## 5.0.2 (2027-01-02)
 
 - A running DDLC Desktop 3.1 is now noticed, by the installer and on first start, so nothing it saves afterwards is left behind.

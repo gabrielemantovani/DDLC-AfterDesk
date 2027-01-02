@@ -1,6 +1,6 @@
 # Installs, opens and uninstalls the published files on a throwaway Windows machine.
 # Never run this on a PC you use: it installs, deletes and writes credentials.
-param([ValidateSet('fresh-default', 'fresh-programfiles', 'upgrade-31')][string]$Scenario, [string]$Version = '5.0.2')
+param([ValidateSet('fresh-default', 'fresh-programfiles', 'upgrade-31')][string]$Scenario, [string]$Version = '5.0.3')
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'Only for the GitHub runner.' }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
