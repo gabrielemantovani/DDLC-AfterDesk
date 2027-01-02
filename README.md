@@ -4,7 +4,7 @@
   <p><b>The Literature Club, on your desktop.</b></p>
   <p>Talk with Monika, Sayori, Natsuki or Yuri. Play chess with them, study, or just keep one of them company.</p>
   <p>
-    <a href="https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/download/v5.0.0/DDLC-AfterDesk-Installer-v5.0.0-win-x64.exe"><b>Download 5.0.0 for Windows</b></a>
+    <a href="https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/download/v5.0.1/DDLC-AfterDesk-Installer-v5.0.1-win-x64.exe"><b>Download for Windows</b></a>
     · <a href="#quick-start">Quick start</a>
     · <a href="docs/GUIDE.md">Guide</a>
     · <a href="https://discord.gg/9fGzjwsUR7">Discord</a>
@@ -18,13 +18,25 @@
 
 ## Quick start
 
-You need Windows 10 or 11 and your own copy of DDLC ([ddlc.moe](https://ddlc.moe/) or Steam).
+For Windows 10 or 11.
 
-1. Run the [5.0.0 installer](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/download/v5.0.0/DDLC-AfterDesk-Installer-v5.0.0-win-x64.exe). It finds DDLC in Steam or your Downloads folder, or links you to the free download.
-2. Pick who answers: a free [OpenRouter](https://openrouter.ai/) key, an OpenAI key, or a model on your own PC. [How to add a key](docs/MODELS.md).
-3. Say hello.
+**1. [Download the installer](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/download/v5.0.1/DDLC-AfterDesk-Installer-v5.0.1-win-x64.exe).** That one file is all you need.
 
-The installer is not code-signed, so Windows or your antivirus may warn you. Download it only from this repository's [releases page](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases).
+<img src="docs/screenshots/install/1-download.png" alt="The installer in the list of release files" width="720">
+
+**2. Open it.** The app is not code-signed, so Windows may say *Windows protected your PC*. Click **More info**, then **Run anyway**. Do this only for a file downloaded from this page.
+
+**3. Press Install.** It finds DDLC in Steam or Downloads. If you do not have it, the link gets you the free copy from ddlc.moe.
+
+<img src="docs/screenshots/install/2-install.png" alt="The setup window with the game found and an Install button" width="520">
+
+**4. Press Finish** and AfterDesk starts.
+
+<img src="docs/screenshots/install/3-ready.png" alt="The setup window saying AfterDesk is ready" width="520">
+
+**5. Follow the textbox.** It helps you get a free [OpenRouter](https://openrouter.ai/keys) key: paste it and press **Submit**. You can also [use another model](https://github.com/gabrielemantovani/DDLC-AfterDesk/blob/main/docs/MODELS.md).
+
+<img src="docs/screenshots/install/4-key.png" alt="Monika asking for the OpenRouter API key" width="360">
 
 ## Your desk, with company
 
@@ -48,7 +60,9 @@ Each of the four plays in her own way. Beat Sayori, Natsuki and Yuri in the club
 
 There is also Pong, hangman, piano, 20 Questions, Truth or Dare, storytelling and a study timer. [Things that are easy to miss](docs/GUIDE.md#easy-to-miss).
 
-## What's new in 5.0.0
+## What's new
+
+5.0.1 stops antivirus false alarms on the update files. New in 5.0:
 
 - A one-screen installer that adds 34 fan outfits, credited to their artists.
 - Right-click reactions for all four.

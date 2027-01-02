@@ -1,6 +1,6 @@
 # Changelog
 
-## 5.0.1 (unreleased)
+## 5.0.1 (2027-01-02)
 
 - The uninstaller is no longer compressed, which is what got the update zips flagged by Bkav.
 - The uninstaller asks for administrator permission only when the folder needs it.
