@@ -46,7 +46,13 @@ pub const VERSION: &str = match option_env!("DDLC_BUILD_VERSION") {
 fn main() {
     let mut paths = paths::AppPaths::discover();
     // Two characters would answer, and what the old one saves would not come along.
-    if !paths::is_isolated() && platform::old_version_running() {
+    // Versions before 4.0 leave no sign but their process, which matters while their data
+    // hasn't been copied yet.
+    let not_copied_yet = paths.old_user_dir().is_some_and(|old| old.is_dir()) && !paths.user_dir().exists();
+    if !paths::is_isolated()
+        && (platform::old_version_running()
+            || (not_copied_yet && platform::another_process("DDLCDesktop.exe")))
+    {
         platform::fatal_dialog(
             "The previous version is still running. Quit it from its tray icon, then start AfterDesk again.",
         );

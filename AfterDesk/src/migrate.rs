@@ -287,6 +287,48 @@ mod tests {
         assert_eq!(history.entries(Character::Yuri).len(), 1);
     }
 
+    /// `tests/fixtures/3.1.0` was written by the 3.1.0 tag's own code.
+    #[test]
+    fn everything_3_1_saved_reads_the_same() {
+        use crate::character::Character;
+        use crate::config::ConfigStore;
+        use crate::history::{HistoryRepository, JsonHistoryRepository};
+        use crate::secrets::testing::MemorySecrets;
+        use serde_json::Value;
+
+        let tmp = tempfile::tempdir().unwrap();
+        let (old, new) = (tmp.path().join("DDLCDesktop"), tmp.path().join("AfterDesk"));
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/3.1.0");
+        fs::create_dir_all(old.join("data")).unwrap();
+        fs::copy(fixture.join("config.json"), old.join("config.json")).unwrap();
+        fs::copy(fixture.join("chat_sessions.json"), old.join("data/chat_sessions.json")).unwrap();
+
+        copy_whole(&old, &new).unwrap();
+
+        let json = |path: &Path| -> Value { serde_json::from_slice(&fs::read(path).unwrap()).unwrap() };
+        let before = json(&old.join("config.json"));
+        let store = ConfigStore::with_secrets(
+            new.join("config.json"),
+            Box::new(MemorySecrets::default()),
+            Box::new(MemorySecrets::default()),
+            Box::new(MemorySecrets::default()),
+        );
+        store.save(&store.load());
+        let after = json(&new.join("config.json"));
+        for (name, value) in before.as_object().unwrap() {
+            assert_eq!(after.get(name), Some(value), "setting {name}");
+        }
+
+        let mut history = JsonHistoryRepository::open(new.join("data/chat_sessions.json"));
+        history.flush();
+        drop(history);
+        assert_eq!(json(&new.join("data/chat_sessions.json")), json(&old.join("data/chat_sessions.json")));
+        let history = JsonHistoryRepository::open(new.join("data/chat_sessions.json"));
+        for character in Character::ALL {
+            assert_eq!(history.entries(character).len(), 2, "{character}");
+        }
+    }
+
     #[test]
     fn moves_old_data_once() {
         let (_tmp, old, new) = setup();

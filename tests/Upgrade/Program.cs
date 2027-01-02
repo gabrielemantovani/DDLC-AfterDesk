@@ -37,6 +37,7 @@ Installation Make(string folder, string earlier, string? kept = null) => new()
     GameFolder = game,
     Folder = folder,
     EarlierInstalls = [earlier],
+    OldAppRunning = () => false,
     Kept = kept,
     Payload = () =>
     {
@@ -71,6 +72,24 @@ await Make(again, kept, kept).Run(_ => { }, default);
 Check("uninstall, then install: outfits and games come back",
     own.Where(f => !f.Contains("chess\\")).All(f => File.Exists(Path.Combine(again, f)) && File.ReadAllText(Path.Combine(again, f)) == "made up " + f));
 Check("...and the kept copy is removed", !Directory.Exists(kept));
+
+// 3.1.0 installed somewhere else, known only by its desktop shortcut.
+string custom = In("Games", "DDLCDesktop"), shortcuts = In("Shortcuts");
+Write(Path.Combine(custom, "DDLCDesktop.exe"), "3.1");
+foreach (string file in own.Where(f => f.Contains("images")))
+    Write(Path.Combine(custom, file), "made up " + file);
+Directory.CreateDirectory(shortcuts);
+dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+dynamic link = shell.CreateShortcut(Path.Combine(shortcuts, "DDLC Desktop.lnk"));
+link.TargetPath = Path.Combine(custom, "DDLCDesktop.exe");
+link.Save();
+Check("3.1 in another folder is found by its shortcut", EarlierInstall.Find(shortcuts).Contains(custom, StringComparer.OrdinalIgnoreCase));
+string moved = In("From31", "AfterDesk");
+await Make(moved, custom).Run(_ => { }, default);
+Check("...and its added outfits are brought along",
+    own.Where(f => f.Contains("images")).All(f => File.Exists(Path.Combine(moved, f))));
+Check("an old app that is still running stops the install",
+    Installation.Problem(In("Fresh"), long.MaxValue, () => true)?.StartsWith("DDLC Desktop is running") == true);
 
 const string testKey = @"Software\AfterDeskUpgradeTest";
 using (RegistryKey key = Registry.CurrentUser.CreateSubKey(testKey))

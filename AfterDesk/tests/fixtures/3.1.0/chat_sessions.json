@@ -1,0 +1,101 @@
+{
+    "channels": [
+        {
+            "entries": [
+                {
+                    "action": "made-up message to 0, \"quoted\" è ♥",
+                    "timestamp": "2026-12-10T10:00:00",
+                    "type": "user_action"
+                },
+                {
+                    "actions": [
+                        "waves"
+                    ],
+                    "expression": "happy",
+                    "pose": "relaxed",
+                    "sayings": [
+                        "made-up answer 0",
+                        "second line"
+                    ],
+                    "style": "school",
+                    "timestamp": "2026-12-10T10:00:05",
+                    "type": "character_response"
+                }
+            ],
+            "id": 0
+        },
+        {
+            "entries": [
+                {
+                    "action": "made-up message to 1, \"quoted\" è ♥",
+                    "timestamp": "2026-12-11T10:00:00",
+                    "type": "user_action"
+                },
+                {
+                    "actions": [
+                        "waves"
+                    ],
+                    "expression": "happy",
+                    "pose": "relaxed",
+                    "sayings": [
+                        "made-up answer 1",
+                        "second line"
+                    ],
+                    "style": "school",
+                    "timestamp": "2026-12-11T10:00:05",
+                    "type": "character_response"
+                }
+            ],
+            "id": 1
+        },
+        {
+            "entries": [
+                {
+                    "action": "made-up message to 2, \"quoted\" è ♥",
+                    "timestamp": "2026-12-12T10:00:00",
+                    "type": "user_action"
+                },
+                {
+                    "actions": [
+                        "waves"
+                    ],
+                    "expression": "happy",
+                    "pose": "relaxed",
+                    "sayings": [
+                        "made-up answer 2",
+                        "second line"
+                    ],
+                    "style": "school",
+                    "timestamp": "2026-12-12T10:00:05",
+                    "type": "character_response"
+                }
+            ],
+            "id": 2
+        },
+        {
+            "entries": [
+                {
+                    "action": "made-up message to 3, \"quoted\" è ♥",
+                    "timestamp": "2026-12-13T10:00:00",
+                    "type": "user_action"
+                },
+                {
+                    "actions": [
+                        "waves"
+                    ],
+                    "expression": "happy",
+                    "pose": "relaxed",
+                    "sayings": [
+                        "made-up answer 3",
+                        "second line"
+                    ],
+                    "style": "school",
+                    "timestamp": "2026-12-13T10:00:05",
+                    "type": "character_response"
+                }
+            ],
+            "id": 3
+        }
+    ],
+    "version": 2
+}

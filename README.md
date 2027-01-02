@@ -70,7 +70,7 @@ There is also Pong, hangman, piano, 20 Questions, Truth or Dare, storytelling an
 - An option to encrypt saved chats and memories.
 - Upgrades that [keep your settings, chats, outfits and chess games](docs/GUIDE.md#updating-and-reinstalling).
 
-Coming from 4.x? Download and run the new installer. The 4.x app cannot update to 5. [Changelog](CHANGELOG.md).
+**Coming from DDLC Desktop (3.1 or 4.x)?** Quit it, install AfterDesk and open it once **before** uninstalling the old version, or you can lose your API key, added outfits and saved chess games. The old app cannot update itself to 5. [Changelog](CHANGELOG.md).
 
 ## Privacy
 

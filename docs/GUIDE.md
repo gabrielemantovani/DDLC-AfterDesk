@@ -141,7 +141,7 @@ See [Updating and reinstalling](#updating-and-reinstalling).
 
 Updating in the app, or running a newer installer over the old one, keeps your settings, chats, memories, keepsakes, preset, API keys, added outfits, saved chess games and start-with-Windows choice.
 
-- **From 4.x:** the installer also brings your outfits and chess games over from the old `DDLCDesktop` folder, which stays as it was.
+- **From DDLC Desktop (3.1 or 4.x):** quit it first. Settings, chats and the API key are copied the first time AfterDesk starts, and the installer brings added outfits and chess games over from the old folder, which stays as it was. It finds that folder in Documents, or through the old shortcut or start-with-Windows entry. Open AfterDesk once before uninstalling the old version.
 - **Uninstalling:** unless you choose to delete your data, outfits and chess games are set aside in `%APPDATA%\AfterDesk-kept` and come back with the next install. This needs the 5.0.0 uninstaller. Older uninstallers delete them, so copy them first.
 - **Not kept:** changes you made to the game's own art, music or fonts inside the app's folder, which are unpacked afresh from your copy of DDLC. API keys and encrypted chats stay with your Windows account, so neither moves to another PC or account, and versions without **Encrypt chats** cannot read encrypted ones.
 

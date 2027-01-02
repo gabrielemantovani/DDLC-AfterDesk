@@ -1,5 +1,9 @@
 # Changelog
 
+## 5.0.2 (unreleased)
+
+- A running DDLC Desktop 3.1 is now noticed, by the installer and on first start, so nothing it saves afterwards is left behind.
+
 ## 5.0.1 (2027-01-02)
 
 - The uninstaller is no longer compressed, which is what got the update zips flagged by Bkav.

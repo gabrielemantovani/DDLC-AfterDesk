@@ -129,6 +129,19 @@ pub fn user_is_free() -> bool {
     }
 }
 
+/// Whether a program with this file name is running, other than this one.
+pub fn another_process(exe: &str) -> bool {
+    #[cfg(windows)]
+    {
+        windows::another_process(exe)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = exe;
+        false
+    }
+}
+
 /// Whether a copy from before the rename is running.
 pub fn old_version_running() -> bool {
     #[cfg(windows)]

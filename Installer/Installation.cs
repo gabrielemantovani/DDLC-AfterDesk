@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -22,6 +23,8 @@ namespace Installer
         public string? StartMenu { get; init; }
         /// <summary>Lists the app under Windows' installed apps; null to leave that alone.</summary>
         public Action<string>? Register { get; init; }
+        /// <summary>Whether a version from before the rename is running. Replaced in tests.</summary>
+        public Func<bool>? OldAppRunning { get; init; }
         /// <summary>Folders whose outfits and chess games are brought along.</summary>
         public IReadOnlyList<string> EarlierInstalls { get; init; } = [];
         /// <summary>What the uninstaller kept, removed once it is all back.</summary>
@@ -45,7 +48,7 @@ namespace Installer
         /// Why <paramref name="folder"/> can't be installed into, or null if it can. The
         /// uninstaller deletes the whole folder, so one holding other things is refused.
         /// </summary>
-        public static string? Problem(string folder, long? freeSpace = null)
+        public static string? Problem(string folder, long? freeSpace = null, Func<bool>? oldAppRunning = null)
         {
             if (File.Exists(folder))
                 return "A file is in the way. Choose another folder.";
@@ -53,11 +56,17 @@ namespace Installer
                 return "That folder already holds other files. Choose another one.";
             if (IsRunning(folder))
                 return "AfterDesk is running. Quit it from its tray icon, then try again.";
+            // What it saves after the first start of the new app would not come along, and
+            // it may run from any folder.
+            if ((oldAppRunning ?? OldAppIsRunning)())
+                return "DDLC Desktop is running. Quit it from its tray icon, then try again.";
             long free = freeSpace ?? FreeSpace(folder);
             if (free < SpaceNeeded)
                 return $"Not enough space on that drive: {free / 1024 / 1024} MB free, about {SpaceNeeded / 1024 / 1024} MB needed.";
             return null;
         }
+
+        private static bool OldAppIsRunning() => Process.GetProcessesByName("DDLCDesktop").Length > 0;
 
         public static bool IsInstalled(string folder) =>
             new[] { "AfterDesk.exe", "DDLCDesktop.exe", "Uninstaller.exe", "kept-outfits" }
@@ -104,7 +113,7 @@ namespace Installer
         /// </summary>
         public async Task Run(Action<int> step, CancellationToken token)
         {
-            if (Problem(Folder) is string problem)
+            if (Problem(Folder, oldAppRunning: OldAppRunning) is string problem)
                 throw new InstallException(problem);
             bool first = !Directory.Exists(Folder) || !Directory.EnumerateFileSystemEntries(Folder).Any();
             try

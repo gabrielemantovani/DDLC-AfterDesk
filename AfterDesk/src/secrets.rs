@@ -134,6 +134,23 @@ impl SecretStore for Keyring {
 mod tests {
     use super::*;
 
+    /// A key saved by 3.1 (credential `<name>.DDLCDesktop`) is found and copied. The name is
+    /// made up, so no real key is read or touched.
+    #[cfg(windows)]
+    #[test]
+    fn a_key_saved_under_the_old_name_is_carried_over() {
+        let name = format!("upgrade_test_{}", std::process::id());
+        let old = Keyring::open(OLD_SERVICE, &name).unwrap();
+        old.set_password("made-up-key").unwrap();
+        let store = Keyring::new(&name);
+        let read = store.get();
+        let copied = Keyring::open(SERVICE, &name).unwrap().get_password();
+        store.delete().unwrap();
+        assert_eq!(read.unwrap().as_deref(), Some("made-up-key"));
+        assert_eq!(copied.unwrap(), "made-up-key");
+        assert!(matches!(old.get_password(), Err(keyring_core::Error::NoEntry)));
+    }
+
     #[test]
     fn an_isolated_copy_never_reaches_the_credential_store() {
         const NAME: &str = "isolation_test";
