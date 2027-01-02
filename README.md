@@ -4,7 +4,7 @@
   <p><b>The Literature Club, on your desktop.</b></p>
   <p>Talk with Monika, Sayori, Natsuki or Yuri. Play chess with them, study, or just keep one of them company.</p>
   <p>
-    <a href="https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/download/v5.0.1/DDLC-AfterDesk-Installer-v5.0.1-win-x64.exe"><b>Download for Windows</b></a>
+    <a href="https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/download/v5.0.2/DDLC-AfterDesk-Installer-v5.0.2-win-x64.exe"><b>Download for Windows</b></a>
     · <a href="#quick-start">Quick start</a>
     · <a href="docs/GUIDE.md">Guide</a>
     · <a href="https://discord.gg/9fGzjwsUR7">Discord</a>
@@ -20,7 +20,7 @@
 
 For Windows 10 or 11.
 
-**1. [Download the installer](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/download/v5.0.1/DDLC-AfterDesk-Installer-v5.0.1-win-x64.exe).** That one file is all you need.
+**1. [Download the installer](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases/download/v5.0.2/DDLC-AfterDesk-Installer-v5.0.2-win-x64.exe).** That one file is all you need.
 
 <img src="docs/screenshots/install/1-download.png" alt="The installer in the list of release files" width="720">
 
@@ -62,7 +62,7 @@ There is also Pong, hangman, piano, 20 Questions, Truth or Dare, storytelling an
 
 ## What's new
 
-5.0.1 stops antivirus false alarms on the update files. New in 5.0:
+5.0.2 keeps everything when you upgrade from a running DDLC Desktop 3.1. New in 5.0:
 
 - A one-screen installer that adds 34 fan outfits, credited to their artists.
 - Right-click reactions for all four.
