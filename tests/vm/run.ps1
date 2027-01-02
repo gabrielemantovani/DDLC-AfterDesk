@@ -15,7 +15,7 @@ function Save-Screen($name) {
     $g = [Drawing.Graphics]::FromImage($bmp)
     $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size)
     $script:shot++
-    $bmp.Save("$out\{0:d2}-{1}.png" -f $script:shot, $name)
+    $bmp.Save(("$out\{0:d2}-{1}.png" -f $script:shot, $name))
     $g.Dispose(); $bmp.Dispose()
 }
 $auto = [Windows.Automation.AutomationElement]

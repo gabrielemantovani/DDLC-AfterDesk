@@ -23,6 +23,7 @@ jobs:
       - if: matrix.scenario == 'upgrade-31'
         uses: actions/checkout@v4
         with:
+          repository: swzldev/DDLCDesktop
           ref: v3.1.0
           path: v31
       - if: matrix.scenario == 'upgrade-31'
