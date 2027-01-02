@@ -1,6 +1,6 @@
 [package]
 name = "afterdesk"
-version = "5.0.0"
+version = "5.0.0-alpha.2"
 edition = "2024"
 description = "An AI-driven DDLC character that lives on your desktop."
 license = "MIT"
