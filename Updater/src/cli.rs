@@ -74,6 +74,13 @@ pub enum Command {
         file: Option<PathBuf>,
     },
 
+    /// Download the next stable release to install at the next start. Exit code: 0 =
+    /// nothing for the user to do, 1 = an update to offer, 2 = error
+    Stage,
+
+    /// Install what `stage` downloaded and start AfterDesk
+    ApplyStaged,
+
     /// List the releases that can be installed
     List,
 

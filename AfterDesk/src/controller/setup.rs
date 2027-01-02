@@ -116,6 +116,10 @@ impl Controller {
         );
     }
 
+    pub(super) fn silent_updates_on(&self) -> bool {
+        crate::services::updater::PUBLIC_BUILD && self.config.silent_updates
+    }
+
     /// The "Check now" button.
     pub(super) fn check_for_updates_now(&mut self) {
         if self.update_check.is_none() {
@@ -157,6 +161,8 @@ impl Controller {
                 &["Yes", "No"],
                 PopupKind::ConfirmUpdate,
             ),
+            // A quiet update that fails stays quiet; it is in the log.
+            CheckResult::Failed(_) if !self.update_check_manual && self.silent_updates_on() => {}
             CheckResult::Failed(reason) => self.show_popup(
                 &format!("Couldn't check for updates: {reason}"),
                 &["Retry", "Ignore"],

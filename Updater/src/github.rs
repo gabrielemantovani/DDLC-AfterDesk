@@ -187,7 +187,10 @@ fn local_releases(dir: &Path) -> Result<Vec<Release>> {
             assets: vec![Asset {
                 url: format!("file:{}", path.display()),
                 size: entry.metadata()?.len(),
-                sha256: None,
+                // A test release may publish its checksum beside the zip.
+                sha256: fs::read_to_string(path.with_extension("zip.sha256"))
+                    .ok()
+                    .map(|s| s.trim().to_ascii_lowercase()),
                 name,
             }],
         });

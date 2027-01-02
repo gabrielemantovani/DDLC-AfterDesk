@@ -101,6 +101,20 @@ fn main() {
         log::info!("Another copy is already running; showing that one");
         return;
     };
+    // A downloaded update goes in now, before anything is open. Not straight after one.
+    let updater = services::updater::Updater::new(paths.updater_exe(), paths.root().into());
+    if services::updater::PUBLIC_BUILD
+        && updater.has_staged()
+        && !std::env::args().any(|a| a == services::updater::TRIAL_FLAG)
+        && config::ConfigStore::new(paths.config_file())
+            .load()
+            .silent_updates
+    {
+        match updater.launch_staged() {
+            Ok(()) => return,
+            Err(e) => log::warn!("Couldn't install the downloaded update: {e}"),
+        }
+    }
     if let Err(e) = app::run(paths, notice, wait_for_show) {
         log::error!("FATAL ERROR: {e:#}");
         log::logger().flush();

@@ -560,12 +560,16 @@ impl Controller {
         self.show_main_menu();
 
         // The check runs in the background; its result shows as a popup when it's in.
-        if !self.update_checked
-            && self.config.check_updates_on_start
-            && self.services.updater.is_installed()
-        {
-            self.update_checked = true;
-            self.start_update_check(false);
+        if !self.update_checked && self.services.updater.is_installed() {
+            if self.silent_updates_on() {
+                self.update_checked = true;
+                self.update_check_manual = false;
+                let waker = self.services.waker.clone();
+                self.update_check = Some(self.services.updater.stage_async(waker));
+            } else if self.config.check_updates_on_start {
+                self.update_checked = true;
+                self.start_update_check(false);
+            }
         }
         self.ask_free_quota();
         self.begin_think(Interaction::WindowOpen);

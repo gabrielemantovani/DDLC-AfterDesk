@@ -168,6 +168,10 @@ impl Controller {
                 self.config.check_updates_on_start = !self.config.check_updates_on_start;
                 self.save_config();
             }
+            A::ToggleSilentUpdates => {
+                self.config.silent_updates = !self.config.silent_updates;
+                self.save_config();
+            }
             A::TogglePrereleases => {
                 self.config.include_prereleases = !self.config.include_prereleases;
                 self.save_config();

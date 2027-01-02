@@ -50,6 +50,19 @@ impl UpdateCheck {
     }
 }
 
+/// Only builds made by the release workflow update themselves quietly, so a build of your
+/// own is never replaced by a public one behind your back.
+pub const PUBLIC_BUILD: bool = option_env!("AFTERDESK_PUBLIC").is_some();
+/// Passed by the updater when it starts the app after a quiet update.
+pub const TRIAL_FLAG: &str = "--update-trial";
+
+/// Tells the updater, which is watching, that this version starts.
+pub fn confirm_start(install_dir: &Path) {
+    if std::env::args().any(|a| a == TRIAL_FLAG) {
+        let _ = std::fs::write(install_dir.join(".update-started"), "");
+    }
+}
+
 /// Where release notes for every version are.
 pub const RELEASES_URL: &str = "https://github.com/gabrielemantovani/DDLC-AfterDesk/releases";
 
@@ -139,8 +152,50 @@ impl Updater {
     }
 
     pub fn check_async(&self, waker: Waker, prerelease: bool) -> UpdateCheck {
+        Self::run_async(self.release_command(&["check"], prerelease), waker)
+    }
+
+    /// Downloads a newer stable release to install at the next start. `Available` means it
+    /// can't be done quietly and should be offered.
+    pub fn stage_async(&self, waker: Waker) -> UpdateCheck {
+        Self::run_async(self.command(&["stage"]), waker)
+    }
+
+    /// Whether a downloaded update is waiting to be installed.
+    pub fn has_staged(&self) -> bool {
+        self.working_dir
+            .join(".update-pending")
+            .join("meta")
+            .is_file()
+    }
+
+    /// Starts installing the staged update, out of sight. This app must exit straight
+    /// after; the updater starts it again.
+    pub fn launch_staged(&self) -> std::io::Result<()> {
+        let mut cmd = self.command(&["apply-staged"]);
+        cmd.stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+            cmd.creation_flags(CREATE_NO_WINDOW);
+        }
+        cmd.spawn().map(|_| ())
+    }
+
+    /// The version last installed quietly, and the day.
+    pub fn last_silent_update(&self) -> Option<String> {
+        let path = self.working_dir.join(".update-last");
+        let version = std::fs::read_to_string(&path).ok()?;
+        let when: chrono::DateTime<chrono::Local> =
+            std::fs::metadata(path).ok()?.modified().ok()?.into();
+        Some(format!("{} on {}", version.trim(), when.format("%e %b %Y")))
+    }
+
+    fn run_async(mut cmd: Command, waker: Waker) -> UpdateCheck {
         let (tx, rx) = mpsc::channel();
-        let mut cmd = self.release_command(&["check"], prerelease);
         cmd.stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());

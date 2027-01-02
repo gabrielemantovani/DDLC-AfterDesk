@@ -150,6 +150,8 @@ pub struct Config {
     // updates
     /// Check for a new version in the background at every start.
     pub check_updates_on_start: bool,
+    /// Download new versions quietly and install them at the next start.
+    pub silent_updates: bool,
     /// Offer pre-release (beta) versions too.
     pub include_prereleases: bool,
 
@@ -196,6 +198,7 @@ impl Default for Config {
             animations: true,
             touch: true,
             check_updates_on_start: true,
+            silent_updates: true,
             include_prereleases: false,
             disclaimer_shown: false,
         }
@@ -279,6 +282,7 @@ impl Config {
             animations: bool_or("animations", d.animations),
             touch: bool_or("touch", d.touch),
             check_updates_on_start: bool_or("check_updates_on_start", d.check_updates_on_start),
+            silent_updates: bool_or("silent_updates", d.silent_updates),
             include_prereleases: bool_or("include_prereleases", d.include_prereleases),
             disclaimer_shown: bool_or("disclaimer_shown", d.disclaimer_shown),
         }
@@ -324,6 +328,7 @@ impl Config {
         put("animations", json!(self.animations));
         put("touch", json!(self.touch));
         put("check_updates_on_start", json!(self.check_updates_on_start));
+        put("silent_updates", json!(self.silent_updates));
         put("include_prereleases", json!(self.include_prereleases));
         put("input_mode", json!(self.input_mode.key()));
         put("disclaimer_shown", json!(self.disclaimer_shown));
@@ -505,6 +510,7 @@ mod tests {
             max_tokens: 0,
             disclaimer_shown: true,
             check_updates_on_start: false,
+            silent_updates: false,
             include_prereleases: true,
             ..Config::default()
         };

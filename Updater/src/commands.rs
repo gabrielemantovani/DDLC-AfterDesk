@@ -45,6 +45,14 @@ pub fn run(cli: Cli, install: &Install) -> Result<ExitCode> {
         Command::Upgrade => updater.upgrade(),
         Command::Install { version, yes, file } => updater.install(version, yes, file),
         Command::List => updater.list(),
+        Command::Stage => Ok(match crate::silent::stage(install, &updater.github)? {
+            true => ExitCode::SUCCESS,
+            false => ExitCode::from(1),
+        }),
+        Command::ApplyStaged => {
+            crate::silent::apply(install, &updater.github)?;
+            Ok(ExitCode::SUCCESS)
+        }
         Command::Recover => updater.recover(),
     }
 }

@@ -6,6 +6,7 @@
 //! * [`download`] – streamed, verified downloads
 //! * [`elevate`]  – re-running as administrator for protected folders
 //! * [`package`]  – unpacking release zips
+//! * [`silent`]   – quiet download, install at next start, undo if it fails
 //! * [`install`]  – the install folder: apply with rollback, relaunch the app
 //! * [`manifest`] – the installed version (`manifest.json`)
 //! * [`version`]  – version parsing and ordering
@@ -20,6 +21,7 @@ mod github;
 mod install;
 mod manifest;
 mod package;
+mod silent;
 mod version;
 
 use std::process::ExitCode;

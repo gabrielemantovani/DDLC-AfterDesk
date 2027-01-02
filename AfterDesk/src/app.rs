@@ -452,6 +452,7 @@ impl Running {
         };
         running.redraw();
         running.presenter.show(false);
+        crate::services::updater::confirm_start(paths.root());
         Ok(running)
     }
 

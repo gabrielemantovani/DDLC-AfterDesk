@@ -1,6 +1,6 @@
 # Installs, opens and uninstalls the published files on a throwaway Windows machine.
 # Never run this on a PC you use: it installs, deletes and writes credentials.
-param([ValidateSet('fresh-default', 'fresh-programfiles', 'upgrade-31')][string]$Scenario, [string]$Version = '5.0.3')
+param([ValidateSet('fresh-default', 'fresh-programfiles', 'upgrade-31', 'silent')][string]$Scenario, [string]$Version = '5.0.3')
 $ErrorActionPreference = 'Stop'
 if (-not $env:GITHUB_ACTIONS) { throw 'Only for the GitHub runner.' }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
@@ -63,7 +63,15 @@ function Get-State($folder) {
 $downloads = "$env:USERPROFILE\Downloads"
 New-Item -ItemType Directory -Force $downloads | Out-Null
 python "$PSScriptRoot\make_game.py" "$downloads\DDLC-1.1.1-pc"
-gh release download "v$Version" --repo $env:GITHUB_REPOSITORY --dir "$env:RUNNER_TEMP\rel"
+if ($Scenario -eq 'silent') {
+    # This commit's own build, as the release workflow makes it, calling itself 5.1.0.
+    $env:AFTERDESK_PUBLIC = '1'; $env:DDLC_BUILD_VERSION = '5.1.0'
+    ./scripts/build.ps1
+    New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\rel" | Out-Null
+    Copy-Item build\installer\*Installer*.exe "$env:RUNNER_TEMP\rel"
+    Get-ChildItem "$env:RUNNER_TEMP\rel\*.exe" | ForEach-Object { "$((Get-FileHash $_).Hash)  $($_.Name)" } | Set-Content "$env:RUNNER_TEMP\rel\SHA256SUMS.txt"
+}
+else { gh release download "v$Version" --repo $env:GITHUB_REPOSITORY --dir "$env:RUNNER_TEMP\rel" }
 $setup = (Get-Item "$env:RUNNER_TEMP\rel\*Installer*.exe").FullName
 $want = (Select-String (Split-Path -Leaf $setup) "$env:RUNNER_TEMP\rel\SHA256SUMS.txt").Line.Split(' ')[0]
 Check "installer is the published v$Version file" ((Get-FileHash $setup).Hash -eq $want)
@@ -108,6 +116,54 @@ Press 'AfterDesk Setup' 'Finish' 'ready' 60
 Check 'setup finished and closed' ($p.WaitForExit(60000))
 Check 'app is in the chosen folder' (Test-Path "$folder\AfterDesk.exe")
 $null = Get-State $folder
+
+if ($Scenario -eq 'silent') {
+    $releases = "$env:RUNNER_TEMP\releases"
+    $env:DDLC_UPDATER_RELEASES = $releases
+    function Publish($version, $exe) {
+        Remove-Item $releases -Recurse -Force -ErrorAction Ignore
+        $stage = New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\pkg-$version"
+        Copy-Item $exe "$stage\AfterDesk.exe"
+        New-Item -ItemType Directory -Force $releases | Out-Null
+        $zip = "$releases\AfterDesk-v$version.zip"
+        Compress-Archive "$stage\AfterDesk.exe" $zip
+        Set-Content "$zip.sha256" (Get-FileHash $zip).Hash
+    }
+    function Restart-App($wait) {
+        Get-Process AfterDesk -ErrorAction Ignore | Stop-Process -Force
+        Start-Sleep 3
+        Start-Process "$folder\AfterDesk.exe" -WorkingDirectory $folder
+        Start-Sleep $wait
+    }
+    function Installed { (Get-Content "$folder\manifest.json" -Raw | ConvertFrom-Json).version }
+
+    $env:DDLC_BUILD_VERSION = '5.1.1'
+    cargo build --release --manifest-path AfterDesk/Cargo.toml
+    Publish '5.1.1' "$PWD\AfterDesk\target\release\AfterDesk.exe"
+    New-Item -ItemType Directory -Force "$env:APPDATA\AfterDesk" | Out-Null
+    Set-Content "$env:APPDATA\AfterDesk\config.json" '{"disclaimer_shown": true, "music_enabled": false, "player_name": "Player"}'
+
+    Restart-App 30
+    Save-Screen 'old-version-running'
+    Check 'downloaded in the background, not yet installed' ((Test-Path "$folder\.update-pending\meta") -and (Installed) -eq '5.1.0')
+    Restart-App 40
+    Save-Screen 'after-quiet-update'
+    Check 'installed at the next start and running' ((Installed) -eq '5.1.1' -and (Get-Process AfterDesk -ErrorAction Ignore))
+    Check 'update finished cleanly' ((Test-Path "$folder\.update-last") -and -not (Test-Path "$folder\.update-backup\journal"))
+    Check 'settings kept' ((Get-Content "$env:APPDATA\AfterDesk\config.json" -Raw) -match '"player_name": *"Player"')
+
+    Set-Content "$env:RUNNER_TEMP\crash.rs" 'fn main() { std::process::exit(3) }'
+    rustc "$env:RUNNER_TEMP\crash.rs" -o "$env:RUNNER_TEMP\crash.exe"
+    Publish '5.1.2' "$env:RUNNER_TEMP\crash.exe"
+    Restart-App 30
+    Restart-App 40
+    Save-Screen 'after-failed-update'
+    Check 'a version that crashes is undone and the old one runs' ((Installed) -eq '5.1.1' -and (Get-Process AfterDesk -ErrorAction Ignore))
+    Check 'and is not tried again' ((Get-Content "$folder\.update-skip") -eq '5.1.2' -and -not (Test-Path "$folder\.update-pending\meta"))
+    Get-Content "$env:APPDATA\AfterDesk\log.txt" | Set-Content "$out\app-log.txt"
+    Say "failed checks: $script:failed"
+    exit $script:failed
+}
 
 # First start.
 Start-Process "$folder\AfterDesk.exe" -WorkingDirectory $folder

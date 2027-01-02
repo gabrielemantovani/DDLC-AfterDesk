@@ -54,7 +54,49 @@ const DISCARDED: &str = "discarded";
 
 /// Top-level names in the install directory that belong to the user, never replaced
 /// even if a package ships them.
-const USER_DATA: &[&str] = &["config.json", "log.txt", "data", BACKUP_DIR];
+const USER_DATA: &[&str] = &[
+    "config.json",
+    "log.txt",
+    "data",
+    BACKUP_DIR,
+    SILENT_PENDING,
+    SILENT_SKIP,
+    SILENT_LAST,
+    SILENT_STARTED,
+];
+
+/// Silent updates (silent.rs). The app uses the same names.
+pub const SILENT_PENDING: &str = ".update-pending";
+/// A version that didn't start, not to be installed quietly again.
+pub const SILENT_SKIP: &str = ".update-skip";
+/// The version last installed quietly; the app shows it.
+pub const SILENT_LAST: &str = ".update-last";
+/// Written by the new app once its window is up.
+pub const SILENT_STARTED: &str = ".update-started";
+
+/// An update that is installed but can still be undone. While this is held the journal is
+/// locked, so the new app leaves it alone; if the computer goes off, the app's next start
+/// undoes it like any unfinished update.
+pub struct Trial<'a> {
+    install: &'a Install,
+    journal: Journal,
+}
+
+impl Trial<'_> {
+    pub fn keep(self) -> Result<()> {
+        self.journal.commit()?;
+        let _ = fs::remove_dir_all(self.install.backup_dir());
+        Ok(())
+    }
+
+    pub fn undo(self) -> Result<()> {
+        let entries = self.journal.close();
+        restore(&self.install.dir, &self.install.backup_dir(), &entries)?;
+        fs::remove_file(self.install.journal_path()).context("Couldn't finish undoing")?;
+        let _ = fs::remove_dir_all(self.install.backup_dir());
+        Ok(())
+    }
+}
 
 pub struct Install {
     dir: PathBuf,
@@ -185,6 +227,15 @@ impl Install {
         self.apply_until(package, version, None)
     }
 
+    /// [`Self::apply`] that can still be undone afterwards.
+    pub fn apply_on_trial(&self, package: &Package, version: &Version) -> Result<Trial<'_>> {
+        let journal = self.swap_in(package, version, None)?;
+        Ok(Trial {
+            install: self,
+            journal,
+        })
+    }
+
     /// [`Self::apply`], but with `stop_after` it stops dead after that many swaps, as if
     /// the updater had been killed (for tests).
     fn apply_until(
@@ -193,6 +244,20 @@ impl Install {
         version: &Version,
         stop_after: Option<usize>,
     ) -> Result<()> {
+        let journal = self.swap_in(package, version, stop_after)?;
+        journal.commit()?;
+        // The running updater's old exe is in here; it goes next time.
+        let _ = fs::remove_dir_all(self.backup_dir());
+        Ok(())
+    }
+
+    /// Swaps the package in and returns the journal, still uncommitted.
+    fn swap_in(
+        &self,
+        package: &Package,
+        version: &Version,
+        stop_after: Option<usize>,
+    ) -> Result<Journal> {
         if self.was_interrupted() {
             bail!("The last update didn't finish and hasn't been undone yet.");
         }
@@ -241,16 +306,11 @@ impl Install {
             });
         if stop_after.is_some() && result.is_err() {
             // Simulated kill: leave everything as it is.
-            return result;
+            return result.map(|()| journal);
         }
 
         match result {
-            Ok(()) => {
-                journal.commit()?;
-                // The running updater's old exe is in here; it goes next time.
-                let _ = fs::remove_dir_all(&backup);
-                Ok(())
-            }
+            Ok(()) => Ok(journal),
             Err(e) => {
                 let entries = journal.close();
                 if let Err(restore_err) = restore(&self.dir, &backup, &entries) {
@@ -305,7 +365,7 @@ impl Install {
     }
 
     /// Starts AfterDesk, detached from this process.
-    pub fn launch_app(&self, args: &[&str]) -> io::Result<()> {
+    pub fn launch_app(&self, args: &[&str]) -> io::Result<std::process::Child> {
         let mut cmd = Command::new(self.app_exe());
         cmd.args(args)
             .current_dir(&self.dir)
@@ -320,7 +380,7 @@ impl Install {
             };
             cmd.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP);
         }
-        cmd.spawn().map(|_| ())
+        cmd.spawn()
     }
 }
 

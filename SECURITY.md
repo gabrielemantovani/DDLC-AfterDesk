@@ -16,6 +16,7 @@ AfterDesk has had no third-party security audit.
 | Groq or Google, if you added that backup key | The same, possibly with less history | When a free OpenRouter model is selected and a backup is asked |
 | OpenRouter or OpenAI | Your API key, to check it works | When you enter or check a key |
 | GitHub | A request for the latest version | On start, unless turned off under **Settings > Updates** |
+| GitHub | The new version's download, installed at the next start | When there is one, unless **Silent updates** is off |
 | Discord (the app on your PC) | That AfterDesk is running | While **Discord status** is on |
 | GitHub | Downloads of the chess networks and outfits | During installation |
 
@@ -53,3 +54,7 @@ A leaked key lets someone use your quota or your credit. It does not give access
 ### Downloads
 
 The releases are not code-signed. Download only from [this repository's releases](https://github.com/gabrielemantovani/DDLC-AfterDesk/releases). From 5.0.0, compare the file's SHA-256 with `SHA256SUMS.txt` on the release.
+
+## Silent updates
+
+Release builds download the next stable version and install it at the following start. The download must match the SHA-256 that GitHub publishes for it, and the old version comes back if the new one crashes while starting. The files are not code-signed, so this does not protect you from a release published by someone who has taken over the GitHub account. Turn **Settings > Updates > Silent updates** off to choose each update yourself.

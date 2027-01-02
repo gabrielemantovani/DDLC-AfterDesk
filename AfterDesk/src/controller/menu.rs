@@ -104,6 +104,7 @@ pub enum ButtonAction {
     ToggleQuiet,
     ToggleCheckUpdatesOnStart,
     TogglePrereleases,
+    ToggleSilentUpdates,
     CheckForUpdatesNow,
     OpenReleaseNotes,
     OpenDiscord,
@@ -453,7 +454,7 @@ impl Controller {
                     A::CheckForUpdatesNow,
                 );
                 check_now.enabled = !checking && self.services.updater.is_installed();
-                vec![
+                let mut items = vec![
                     toggle(
                         "Check on start: ",
                         cfg.check_updates_on_start,
@@ -467,7 +468,18 @@ impl Controller {
                     check_now,
                     button("Release notes", A::OpenReleaseNotes),
                     back(P::Root),
-                ]
+                ];
+                if crate::services::updater::PUBLIC_BUILD {
+                    items.insert(
+                        0,
+                        toggle(
+                            "Silent updates: ",
+                            cfg.silent_updates,
+                            A::ToggleSilentUpdates,
+                        ),
+                    );
+                }
+                items
             }
             // The disclaimer on its own (for older installs) can't be skipped.
             Menu::Setup if self.in_setup => {
@@ -581,7 +593,16 @@ impl Controller {
                 }
             )),
             SettingsPage::Updates => Some(if self.services.updater.is_installed() {
-                format!("Installed version: {}\nChoose an option...", crate::VERSION)
+                let last = self
+                    .services
+                    .updater
+                    .last_silent_update()
+                    .map(|l| format!(" Updated quietly to {l}."))
+                    .unwrap_or_default();
+                format!(
+                    "Installed version: {}.{last}\nChoose an option...",
+                    crate::VERSION
+                )
             } else {
                 format!(
                     "Installed version: {}\nThe updater (Updater.exe) is missing, so updates \
