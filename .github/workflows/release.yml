@@ -56,7 +56,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: AfterDesk-${{ github.ref_name }}
+          name: AfterDesk-${{ github.run_number }}
           path: |
             build/pkg/*.zip
             build/installer/*.exe
