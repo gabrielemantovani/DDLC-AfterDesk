@@ -104,4 +104,4 @@ With an online model, your messages, your name and pronouns, recent history and 
 
 Fan outfits by the artists listed in [Credits](docs/CREDITS.md#fan-outfits), from the [DokiModding Archive](https://sites.google.com/view/dokimodding-archive/outfits).
 
-The code is under the [MIT licence](LICENSE.txt).
+The code is under the [MIT licence](LICENSE.txt). See also [Contributing](CONTRIBUTING.md), [Security](SECURITY.md) and [Accessibility](ACCESSIBILITY.md).
