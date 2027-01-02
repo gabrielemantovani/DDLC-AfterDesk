@@ -3,6 +3,7 @@
 ## 5.0.0 (2027-01-02)
 
 - Installs of 4.x move over with their own updater.
+- Moods rewritten to sound like the girls in the game.
 - The installer adds the fan outfits, credited to their artists.
 
 ## 5.0.0-alpha.1 (2027-01-02)

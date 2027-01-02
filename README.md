@@ -102,4 +102,6 @@ With an online model, your messages, your name and pronouns, recent history and 
 
 ## Credits
 
+Fan outfits by the artists listed in [Credits](docs/CREDITS.md#fan-outfits), from the [DokiModding Archive](https://sites.google.com/view/dokimodding-archive/outfits).
+
 DDLC AfterDesk started as a fork of [the project by Max Tasker (swzldev)](https://github.com/swzldev/DDLCDesktop), who made the original app, installer and updater. The code is under the [MIT licence](LICENSE.txt).
