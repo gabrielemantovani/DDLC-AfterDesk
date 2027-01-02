@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use crate::character::Character;
-use crate::util::{read_if_exists, set_aside, write_json_atomic};
+use crate::util::{read_if_exists, set_aside, write_private_json};
 
 /// The oldest facts make room beyond this: every one is sent with every message.
 const MAX_FACTS: usize = 200;
@@ -88,7 +88,7 @@ impl MemoryStore {
         if !self.writable {
             return;
         }
-        if let Err(e) = write_json_atomic(&self.path, &self.facts) {
+        if let Err(e) = write_private_json(&self.path, &self.facts) {
             log::error!("Failed to save memories to {}: {e}", self.path.display());
         }
     }

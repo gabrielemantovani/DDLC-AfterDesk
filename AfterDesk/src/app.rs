@@ -393,6 +393,8 @@ impl Running {
         std::fs::create_dir_all(paths.data_dir())?;
         let audio = sound::open_output();
         let mixer = audio.as_ref().map(|a| a.mixer().clone());
+        // Before the history is opened, which writes it.
+        crate::vault::set(ConfigStore::new(paths.config_file()).load().encrypt_chats);
         let services = Services {
             config_store: ConfigStore::new(paths.config_file()),
             history: Box::new(JsonHistoryRepository::open(paths.history_file())),
@@ -404,6 +406,8 @@ impl Running {
             updater: Updater::new(paths.updater_exe(), paths.root().to_path_buf()),
             music: MusicPlayer::new(mixer.clone(), &paths.music()),
             waker,
+            assets: paths.assets(),
+            data: paths.data_dir(),
         };
         let controller = Controller::new(services, display);
 

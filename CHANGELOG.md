@@ -6,6 +6,10 @@
 - A new installer: one screen, Cancel that undoes a first install, and an entry in the installed apps list.
 - Moods rewritten to sound like the girls in the game.
 - The installer adds the fan outfits, credited to their artists.
+- Right-click reactions for all four girls.
+- An outfit browser with the artists' names, and a system check.
+- An option to encrypt saved chats and memories.
+- Settings > API says why another model answered.
 
 ## 5.0.0-alpha.1 (2027-01-02)
 

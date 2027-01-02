@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 
 use super::{ChatEntry, HistoryRepository};
 use crate::character::Character;
-use crate::util::{read_if_exists, set_aside, write_json_atomic};
+use crate::util::{read_if_exists, set_aside, write_private_json};
 
 pub const FORMAT_VERSION: i64 = 2;
 /// How many messages collect before the main file is rewritten.
@@ -94,12 +94,17 @@ impl JsonHistoryRepository {
         let Some(entries) = self.channels.get(&id) else { return };
         let Some(entry) = entries.last() else { return };
         let line = json!({ "id": id, "at": entries.len() - 1, "entry": entry_to_json(entry) });
-        let written = OpenOptions::new()
+        let line = if crate::vault::on() {
+            crate::vault::seal(line.to_string().as_bytes())
+        } else {
+            Ok(line.to_string())
+        };
+        let written = line.and_then(|line| OpenOptions::new()
             .create(true)
             .append(true)
             .open(self.journal())
             // The leading newline ends a line that a crash may have left half written.
-            .and_then(|mut file| file.write_all(format!("\n{line}").as_bytes()));
+            .and_then(|mut file| file.write_all(format!("\n{line}").as_bytes())));
         self.journaled += 1;
         if written.is_err() || self.journaled >= JOURNAL_LIMIT {
             self.save();
@@ -110,7 +115,12 @@ impl JsonHistoryRepository {
     fn replay(&mut self) {
         let Ok(Some(text)) = read_if_exists(&self.journal()) else { return };
         for line in text.lines() {
-            let Ok(value) = serde_json::from_str::<Value>(line) else { continue };
+            let Ok(line) = crate::vault::unseal(line.into()) else {
+                // Sealed by another Windows account: kept, not thrown away.
+                set_aside(&self.journal(), "sealed by another account");
+                break;
+            };
+            let Ok(value) = serde_json::from_slice::<Value>(&line) else { continue };
             let (Some(id), Some(at)) = (value["id"].as_i64(), value["at"].as_u64()) else {
                 continue;
             };
@@ -141,7 +151,7 @@ impl JsonHistoryRepository {
             })
             .collect();
         let doc = json!({ "version": FORMAT_VERSION, "channels": channels });
-        if let Err(e) = write_json_atomic(&self.path, &doc) {
+        if let Err(e) = write_private_json(&self.path, &doc) {
             log::error!(
                 "Failed to save chat history to {}: {e}",
                 self.path.display()
@@ -171,6 +181,10 @@ impl HistoryRepository for JsonHistoryRepository {
             entries.pop();
             self.save();
         }
+    }
+
+    fn flush(&mut self) {
+        self.save();
     }
 
     fn clear_channel(&mut self, channel: Character) {

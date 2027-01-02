@@ -31,6 +31,7 @@ dependencies = [
  "anyhow",
  "arboard",
  "auto-launch",
+ "base64",
  "chrono",
  "cosmic-text",
  "discord-rich-presence",

@@ -20,6 +20,7 @@
 
 mod actions;
 mod api_check;
+mod extras;
 mod habits;
 pub mod life;
 pub mod touch;
@@ -93,6 +94,7 @@ pub enum PopupKind {
     ConfirmForget,
     ConfirmReset,
     ConfirmResign,
+    ConfirmEncrypt,
     /// "Skip setup" was pressed: confirm it.
     SkipSetup,
     /// An API key or model didn't pass its check.
@@ -118,6 +120,8 @@ pub struct Services {
     pub updater: Updater,
     pub music: MusicPlayer,
     pub waker: Waker,
+    pub assets: std::path::PathBuf,
+    pub data: std::path::PathBuf,
 }
 
 pub struct Controller {
@@ -126,6 +130,10 @@ pub struct Controller {
     pending_reply: Option<PendingReply>,
     /// An API key or model being checked before it is saved.
     api_check: Option<ApiCheck>,
+    system_check: Option<(String, crate::ai::PendingCheck)>,
+    try_on: Option<extras::TryOn>,
+    /// Whose outfit the user picked in the browser, so that a reply doesn't change it.
+    dressed_by_user: Option<Character>,
     pending_quota: Option<Pending<Option<(u64, u64)>>>,
     /// OpenRouter's free requests: used today, and allowed per day.
     free_quota: Option<(u64, u64)>,
@@ -265,6 +273,9 @@ impl Controller {
             api_check: None,
             pending_quota: None,
             free_quota: None,
+            system_check: None,
+            try_on: None,
+            dressed_by_user: None,
             update_check: None,
             update_check_manual: false,
             update_checked: false,
@@ -461,6 +472,11 @@ impl Controller {
                     self.reset_fully();
                 }
             }
+            PopupKind::ConfirmEncrypt => {
+                if yes {
+                    self.set_encryption(true);
+                }
+            }
             PopupKind::ConfirmResign => {
                 if yes {
                     self.resign();
@@ -490,6 +506,7 @@ impl Controller {
         self.poll_update_check();
         self.poll_api_check();
         self.poll_free_quota();
+        self.poll_system_check();
         self.tick_music();
         self.tick_recital();
 
@@ -990,7 +1007,8 @@ impl Controller {
         let character = self.config.character;
         let now = chrono::Local::now().naive_local();
         let own = moments::outfit(self.services.history.entries(character), character, now);
-        let chosen = own.is_some_and(|(_, today)| today);
+        let chosen = own.is_some_and(|(_, today)| today)
+            || self.dressed_by_user == Some(character);
         let asked = self.interrupted_turn.as_ref().is_some_and(|(turn, _)| {
             matches!(turn, Interaction::CustomMessage(_) | Interaction::ChoiceMade { .. })
         });
@@ -1342,7 +1360,7 @@ fn now_unix() -> i64 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;
     use std::sync::Arc;
@@ -1413,6 +1431,8 @@ mod tests {
             presence: PresenceService::new(),
             now_playing: NowPlaying::default(),
             updater: Updater::new(dir.join("updater.exe"), dir.to_path_buf()),
+            assets: dir.join("assets"),
+            data: dir.join("data"),
             music: MusicPlayer::new(None, dir),
             waker,
         };

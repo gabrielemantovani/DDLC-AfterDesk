@@ -41,6 +41,7 @@ pub enum SettingsPage {
     Extras,
     User,
     Updates,
+    Outfits,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,6 +107,13 @@ pub enum ButtonAction {
     CheckForUpdatesNow,
     OpenReleaseNotes,
     OpenDiscord,
+    ToggleEncrypt,
+    SystemCheck,
+    OutfitPrevious,
+    OutfitNext,
+    OutfitWear,
+    OutfitSource,
+    OutfitAdd,
     OpenModelList,
     SwitchCharacter(Character),
     Edit(InputField),
@@ -301,6 +309,7 @@ impl Controller {
                     ),
                     A::CycleAutoSpeed,
                 ),
+                button("System check", A::SystemCheck),
                 back(P::Root),
             ],
             Menu::Settings(P::Audio) => {
@@ -394,11 +403,20 @@ impl Controller {
                 button("Motion", A::Open(P::Motion)),
                 // A page of its own: with these the row overflowed the window.
                 button("Extras", A::Open(P::Extras)),
+                button("Outfits", A::Open(P::Outfits)),
                 back(P::Root),
             ],
             Menu::Settings(P::Motion) => vec![
                 toggle("Animations: ", cfg.animations, A::ToggleAnimations),
                 toggle("Touch: ", cfg.touch, A::ToggleTouch),
+                back(P::Character),
+            ],
+            Menu::Settings(P::Outfits) => vec![
+                button("Previous", A::OutfitPrevious),
+                button("Next", A::OutfitNext),
+                button("Wear", A::OutfitWear),
+                button("Artist page", A::OutfitSource),
+                button("Add outfit", A::OutfitAdd),
                 back(P::Character),
             ],
             Menu::Settings(P::Extras) => {
@@ -425,6 +443,7 @@ impl Controller {
                 button("Pronouns", A::Edit(InputField::Pronouns)),
                 button("Language", A::Edit(InputField::Language)),
                 button("Forget memories", A::ForgetMemories),
+                toggle("Encrypt chats: ", cfg.encrypt_chats, A::ToggleEncrypt),
                 back(P::Root),
             ],
             Menu::Settings(P::Updates) => {
@@ -492,13 +511,20 @@ impl Controller {
         if let (ApiProvider::OpenRouter, Some((used, limit))) = (cfg.api, self.free_quota) {
             text.push_str(&format!("Free requests used today: {used} of {limit}\n"));
         }
-        text.push_str("Choose an option...");
+        // It takes the place of the last line, which is the one to spare.
+        match self.services.ai.switched() {
+            Some(switched) => text.push_str(&switched),
+            None => text.push_str("Choose an option..."),
+        }
         text
     }
 
     pub(super) fn open_settings(&mut self, page: SettingsPage) {
         self.menu = Menu::Settings(page);
         self.dialogue.set_speed(100.0);
+        if page != SettingsPage::Outfits {
+            self.stop_trying_on();
+        }
 
         let cfg = &self.config;
         let text = match page {
@@ -527,6 +553,7 @@ impl Controller {
                 "Current character: {}\nCurrent preset: {}\nChoose an option...",
                 cfg.character, cfg.behaviour_preset
             )),
+            SettingsPage::Outfits => Some(self.outfit_page_text()),
             SettingsPage::Extras => Some(format!(
                 "{}\nChoose an option...",
                 match (cfg.gemini_key.is_empty(), cfg.groq_key.is_empty()) {
@@ -541,12 +568,17 @@ impl Controller {
                 cfg.character
             )),
             SettingsPage::User => Some(format!(
-                "User name: {} | Language: {}\nPronouns: {} | {} remembers {} things about you\nChoose an option...",
+                "User name: {} | Language: {}\nPronouns: {} | {} remembers {} things about you\n{}\nChoose an option...",
                 cfg.user_name,
                 cfg.language,
                 cfg.pronouns,
                 cfg.character,
-                self.services.memory.facts(cfg.character).len()
+                self.services.memory.facts(cfg.character).len(),
+                if cfg.encrypt_chats {
+                    "Saved chats: only your Windows account can read them."
+                } else {
+                    "Saved chats: plain files on this PC."
+                }
             )),
             SettingsPage::Updates => Some(if self.services.updater.is_installed() {
                 format!("Installed version: {}\nChoose an option...", crate::VERSION)
@@ -558,7 +590,7 @@ impl Controller {
                 )
             }),
             SettingsPage::Motion => Some(
-                "Touch: right-click Monika's or Yuri's head, nose, hand or shoulder.\n\
+                "Touch: right-click the head, nose, hand or shoulder.\n\
                  Hold the button to stroke or to hold hands.\nChoose an option..."
                     .to_string(),
             ),

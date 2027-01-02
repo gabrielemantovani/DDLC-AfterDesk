@@ -103,12 +103,63 @@ pub fn areas(look: &Look) -> Vec<Area> {
             areas.push((Shoulder, [535.0, 380.0, 640.0, 510.0]));
             areas
         }
-        Character::Natsuki | Character::Sayori => Vec::new(),
+        Character::Natsuki => {
+            let mut areas = vec![
+                (Nose, [395.0, 365.0, 465.0, 400.0]),
+                (Head, [350.0, 180.0, 620.0, 365.0]),
+            ];
+            if whole {
+                // Her arms are crossed.
+                areas.push((Hand, [350.0, 605.0, 420.0, 670.0]));
+                areas.push((Hand, [490.0, 595.0, 560.0, 660.0]));
+                areas.push((Shoulder, [370.0, 500.0, 440.0, 580.0]));
+                areas.push((Shoulder, [570.0, 500.0, 650.0, 580.0]));
+            } else {
+                // Her hands show below the textbox, or at her hips.
+                areas.push(if raised(&look.pose_left) {
+                    (Hand, [335.0, 845.0, 400.0, 880.0])
+                } else {
+                    (Hand, [245.0, 875.0, 330.0, 935.0])
+                });
+                areas.push(if raised(&look.pose_right) {
+                    (Hand, [595.0, 845.0, 660.0, 880.0])
+                } else {
+                    (Hand, [680.0, 875.0, 760.0, 935.0])
+                });
+                areas.push((Shoulder, [370.0, 490.0, 430.0, 590.0]));
+                areas.push((Shoulder, [560.0, 490.0, 630.0, 590.0]));
+            }
+            areas
+        }
+        Character::Sayori if whole => vec![
+            (Nose, [375.0, 335.0, 440.0, 370.0]),
+            (Head, [320.0, 120.0, 560.0, 318.0]),
+            (Hand, [315.0, 475.0, 420.0, 560.0]),
+            (Shoulder, [320.0, 420.0, 385.0, 475.0]),
+            (Shoulder, [520.0, 430.0, 600.0, 520.0]),
+        ],
+        Character::Sayori => vec![
+            (Nose, [420.0, 320.0, 490.0, 355.0]),
+            (Head, [355.0, 110.0, 620.0, 320.0]),
+            if raised(&look.pose_left) {
+                (Hand, [280.0, 500.0, 340.0, 585.0])
+            } else {
+                (Hand, [205.0, 845.0, 290.0, 935.0])
+            },
+            if raised(&look.pose_right) {
+                (Hand, [625.0, 440.0, 695.0, 525.0])
+            } else {
+                (Hand, [720.0, 845.0, 815.0, 935.0])
+            },
+            (Shoulder, [375.0, 440.0, 440.0, 540.0]),
+            (Shoulder, [570.0, 440.0, 640.0, 540.0]),
+        ],
     }
 }
 
 /// What she may say, with the face that goes with it, the `times`-th time she is touched
-/// since the program was started. Monika teases; Yuri needs a while to get used to it.
+/// since the program was started. Monika teases and Sayori loves it; Yuri and Natsuki need a
+/// while to get used to it.
 #[rustfmt::skip]
 pub fn answers(who: Character, zone: Zone, times: usize) -> &'static [(&'static str, &'static str)] {
     if who == Character::Monika {
@@ -152,6 +203,142 @@ pub fn answers(who: Character, zone: Zone, times: usize) -> &'static [(&'static 
                 ("\"You could also just left-click, you know. But this is friendlier.\"", "e"),
                 ("\"Is there lint on me? Please say it isn't a dead pixel.\"", "p"),
                 ("Monika looks at your cursor on her shoulder, then up at you, one eyebrow raised.", "f"),
+            ],
+        };
+    }
+    if who == Character::Sayori {
+        return match zone {
+            Zone::Head => &[
+                ("\"Ehehe~ Headpats! Do it again, do it again!\"", "k"),
+                ("\"Careful of the bow! It took me three tries this morning.\"", "b"),
+                ("\"Mmm, that's nicer than my pillow. Almost.\"", "j"),
+                ("\"Is my hair sticking up? It's always sticking up, isn't it.\"", "n"),
+                ("\"You're gonna make me sleepy, you know.\"", "q"),
+                ("\"Hehe, I'm being petted like a kitty. Meow?\"", "k"),
+                ("\"Okay, that's my favourite thing today. I've decided.\"", "a"),
+                ("Sayori beams and pushes her head up into your cursor.", "k"),
+            ],
+            Zone::Nose => &[
+                ("\"Boop! Hey, that's my line!\"", "l"),
+                ("\"Ah! You almost made me sneeze!\"", "m"),
+                ("\"Did I have crumbs there? Be honest.\"", "n"),
+                ("\"Ehehe, you got me.\"", "k"),
+                ("\"My nose is not a snack button. Sadly.\"", "b"),
+                ("\"I'll boop you back! Um... where's your nose?\"", "o"),
+                ("\"That tickles!\"", "l"),
+                ("Sayori goes cross-eyed trying to watch your cursor.", "n"),
+            ],
+            Zone::Hand => &[
+                ("\"Oh! Hi! I like holding hands.\"", "b"),
+                ("\"Don't mind if they're sticky. There may have been a cookie.\"", "n"),
+                ("\"You can keep it as long as you want.\"", "a"),
+                ("\"This is how I cross streets, so you're responsible now.\"", "k"),
+                ("\"Warm... that helps more than you'd think.\"", "q"),
+                ("\"Swing them! Come on, swing!\"", "k"),
+                ("\"Pinky promise you'll come back later?\"", "a"),
+                ("Sayori squeezes your cursor and swings it a little.", "j"),
+            ],
+            Zone::Shoulder => &[
+                ("\"Huh? Was I spacing out again?\"", "n"),
+                ("\"Yes? Is it snack time?\"", "b"),
+                ("\"Poke received! What's up?\"", "a"),
+                ("\"I'm here, I'm here. Mostly awake, too.\"", "k"),
+                ("\"Did you want a hug? It felt like a hug question.\"", "c"),
+                ("\"Tag! No wait, I can't reach you. No fair.\"", "l"),
+                ("\"Hehe, I knew it was you. Nobody else taps like that.\"", "j"),
+                ("Sayori turns around so fast that her bow wobbles.", "m"),
+            ],
+        };
+    }
+    if who == Character::Natsuki {
+        return match (zone, times) {
+            (Zone::Head, 0..3) => &[
+                ("\"H-hey! Who said you could do that?\"", "o"),
+                ("\"My hair! I just fixed it, dummy!\"", "e"),
+                ("\"I'm not a little kid, you know!\"", "f"),
+                ("Natsuki ducks and glares at your cursor.", "e"),
+                ("\"What do you think you're... hmph.\"", "i"),
+            ],
+            (Zone::Head, 3..8) => &[
+                ("\"Again? ...Fine. But only for a second.\"", "i"),
+                ("\"You're lucky I'm too busy to stop you.\"", "g"),
+                ("\"Don't mess up the clip.\"", "b"),
+                ("\"It's not like I like it or anything.\"", "l"),
+                ("Natsuki grumbles, but she stays right where she is.", "i"),
+            ],
+            (Zone::Head, _) => &[
+                ("\"...You can keep going. Don't make it weird.\"", "d"),
+                ("\"I guess that's kind of nice. Tell anyone and you're dead.\"", "j"),
+                ("\"Mmh. Okay, you're good at that.\"", "k"),
+                ("\"I didn't even duck this time. Happy?\"", "d"),
+                ("\"Manga and this. Not a bad afternoon.\"", "a"),
+                ("Natsuki closes her eyes and pretends she hasn't.", "j"),
+            ],
+            (Zone::Nose, 0..3) => &[
+                ("\"Wha! Did you just boop me?!\"", "o"),
+                ("\"Do that again and see what happens!\"", "f"),
+                ("\"Hands off the face!\"", "e"),
+                ("Natsuki swats at your cursor and misses.", "f"),
+                ("\"Seriously? My nose?\"", "h"),
+            ],
+            (Zone::Nose, 3..8) => &[
+                ("\"You're really asking for it.\"", "e"),
+                ("\"I saw that coming and it still got me!\"", "o"),
+                ("\"Is that your whole hobby now?\"", "g"),
+                ("\"Quit it! ...Why are you smiling?\"", "h"),
+                ("Natsuki wrinkles her nose and tries to look fierce.", "e"),
+            ],
+            (Zone::Nose, _) => &[
+                ("\"Boop. Yeah, yeah. Very original.\"", "g"),
+                ("\"Fine, you get one. One!\"", "b"),
+                ("\"One day I'm going to bite that cursor.\"", "k"),
+                ("\"Pfft. Okay, that one was funny.\"", "k"),
+                ("\"You're such a dork.\"", "d"),
+                ("Natsuki boops the air back at you, just to be even.", "k"),
+            ],
+            (Zone::Hand, 0..3) => &[
+                ("\"W-what are you doing with my hand?\"", "o"),
+                ("\"Hey! I need that to turn pages!\"", "f"),
+                ("\"Let go! ...In a second.\"", "h"),
+                ("\"My hands aren't small. Yours is just... pointy.\"", "e"),
+                ("Natsuki stiffens and looks anywhere but at you.", "i"),
+            ],
+            (Zone::Hand, 3..8) => &[
+                ("\"You again. Hmph.\"", "g"),
+                ("\"Just so you don't get lost, okay?\"", "i"),
+                ("\"I've got flour on my fingers, so that's on you.\"", "b"),
+                ("\"Don't squeeze so... actually, that's fine.\"", "l"),
+                ("Natsuki pretends not to notice, very loudly.", "i"),
+            ],
+            (Zone::Hand, _) => &[
+                ("\"Your turn to hold the manga, then.\"", "a"),
+                ("\"...It's warm. Shut up.\"", "j"),
+                ("\"I don't mind. There, I said it.\"", "d"),
+                ("\"Stay like that. I'm comfortable.\"", "k"),
+                ("\"You're the only one who gets to do this.\"", "d"),
+                ("Natsuki squeezes back and dares you to mention it.", "k"),
+            ],
+            (Zone::Shoulder, 0..3) => &[
+                ("\"What?! Don't sneak up on me!\"", "o"),
+                ("\"You could just say my name!\"", "f"),
+                ("\"I wasn't doing anything weird!\"", "h"),
+                ("Natsuki jumps, then acts like she didn't.", "o"),
+                ("\"Yeah? What do you want?\"", "g"),
+            ],
+            (Zone::Shoulder, 3..8) => &[
+                ("\"What is it this time?\"", "g"),
+                ("\"I'm listening. Sort of.\"", "b"),
+                ("\"You like tapping me, huh?\"", "e"),
+                ("\"If it's about cupcakes, I'm all ears.\"", "d"),
+                ("Natsuki looks over without putting her manga down.", "g"),
+            ],
+            (Zone::Shoulder, _) => &[
+                ("\"Yeah, I'm here. Where else would I be?\"", "a"),
+                ("\"Knew it was you.\"", "d"),
+                ("\"Come on, say it. I've got time for you.\"", "k"),
+                ("\"Bored? ...Me too, a little.\"", "b"),
+                ("\"You can just sit with me, you know.\"", "i"),
+                ("Natsuki scoots over to make room.", "j"),
             ],
         };
     }
@@ -265,12 +452,16 @@ mod tests {
         assert_eq!(at(&look, 230.0, 430.0), Some(Some(Zone::Hand)));
         (look.pose_left, look.pose_right) = (WHOLE_POSE.into(), WHOLE_POSE.into());
         assert_eq!(at(&look, 310.0, 350.0), Some(Some(Zone::Nose)));
-        assert_eq!(at(&Look::new(Character::Sayori), 476.0, 150.0), Some(None));
+        for who in [Character::Sayori, Character::Natsuki] {
+            let look = Look::new(who);
+            assert_eq!(at(&look, 476.0, 240.0), Some(Some(Zone::Head)), "{who}");
+            assert_eq!(at(&look, 476.0, 700.0), None, "{who}: the textbox");
+        }
     }
 
     #[test]
     fn every_answer_has_a_face_of_hers() {
-        for who in [Character::Monika, Character::Yuri] {
+        for who in [Character::Monika, Character::Yuri, Character::Natsuki, Character::Sayori] {
             let faces = who.profile().expressions;
             for zone in [Zone::Head, Zone::Nose, Zone::Hand, Zone::Shoulder] {
                 for (line, face) in [0, 3, 8].iter().flat_map(|times| answers(who, zone, *times)) {

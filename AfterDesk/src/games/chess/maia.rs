@@ -176,6 +176,11 @@ impl Maia {
         Self::open(&FOLDER.get()?.join(format!("maia-{rating}.pb")))
     }
 
+    /// Whether the network of `rating` in `folder` is there and can be read.
+    pub fn intact(folder: &Path, rating: u32) -> bool {
+        Self::open(&folder.join(format!("maia-{rating}.pb"))).is_some()
+    }
+
     fn open(path: &Path) -> Option<Self> {
         let maia = std::fs::read(path).ok().and_then(|bytes| Self::read(&bytes));
         if maia.is_none() {

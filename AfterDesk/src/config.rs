@@ -125,6 +125,8 @@ pub struct Config {
     /// Only services that don't train on messages (and one the user allows), and private details are taken out first
     /// (see `ai::privacy`).
     pub private_mode: bool,
+    /// Seal saved chats to the Windows account (see [`crate::vault`]).
+    pub encrypt_chats: bool,
     /// She only talks when spoken to: no first messages or visitors.
     pub quiet_mode: bool,
 
@@ -181,6 +183,7 @@ impl Default for Config {
             groq_key: String::new(),
             follow_music: true,
             private_mode: true,
+            encrypt_chats: false,
             quiet_mode: false,
             pronouns: "he/him".into(),
             user_name: "User".into(),
@@ -257,6 +260,7 @@ impl Config {
             groq_key: d.groq_key,
             follow_music: bool_or("follow_music", d.follow_music),
             private_mode: bool_or("private_mode", d.private_mode),
+            encrypt_chats: bool_or("encrypt_chats", d.encrypt_chats),
             quiet_mode: bool_or("quiet_mode", d.quiet_mode),
             pronouns: str_or("pronouns", &d.pronouns),
             user_name: str_or("user_name", &d.user_name),
@@ -308,6 +312,7 @@ impl Config {
         put("max_tokens", json!(self.max_tokens));
         put("follow_music", json!(self.follow_music));
         put("private_mode", json!(self.private_mode));
+        put("encrypt_chats", json!(self.encrypt_chats));
         put("quiet_mode", json!(self.quiet_mode));
         put("pronouns", json!(self.pronouns));
         put("user_name", json!(self.user_name));

@@ -75,4 +75,6 @@ pub trait HistoryRepository {
     /// Takes back the last entry (a message that never got through).
     fn remove_last(&mut self, channel: Character);
     fn clear_channel(&mut self, channel: Character);
+    /// Puts everything into the main file.
+    fn flush(&mut self);
 }

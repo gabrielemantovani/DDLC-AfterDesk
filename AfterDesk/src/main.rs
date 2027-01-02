@@ -33,6 +33,7 @@ mod text_edit;
 mod tray;
 mod ui;
 mod util;
+mod vault;
 mod words;
 
 /// This build's version: the crate version, unless `DDLC_BUILD_VERSION` was set when

@@ -18,7 +18,7 @@
 | Do this | To get this |
 |---|---|
 | Click the character | The next line, or a new conversation |
-| Right-click the head, nose, hand or shoulder | A reaction (Monika and Yuri) |
+| Right-click the head, nose, hand or shoulder | A reaction |
 | Drag | Move the window |
 | **Input Mode** | Switch between typing and choices |
 | **Auto** | Lines move on by themselves |
@@ -87,7 +87,8 @@ Games are saved as PGN in the `Chess games` folder next to the app. **PGN** copi
 
 ## Easy to miss
 
-- Right-click Monika or Yuri on the head, nose, hand or shoulder. Yuri gets used to it the more you do it.
+- **Settings > Application > System check** looks over the game files, chess networks and API key. It changes nothing.
+- Right-click any of the four on the head, nose, hand or shoulder. Yuri gets used to it the more you do it.
 - Monika and Yuri have small habits that follow your clock: coffee, tea, reading, a candle late at night.
 - The piano plays from the keyboard: `A S D F G H J K L ;` are the white keys and `W E T Y U O P` the black ones.
 - With Monika, the piano also has **Play for me** and, if the soundtrack was installed, **Your Reality**.
@@ -114,14 +115,14 @@ Each of these uses a request. If your model costs money, turn on **••• > Q
 
 The installer downloads the fan outfits listed in [Credits](CREDITS.md#fan-outfits), so there is nothing to do. To add one yourself:
 
-Releases include no fan art, and the app does not download any. Everyone has the school uniform, and Yuri, Natsuki and Sayori have their casual clothes from your copy of the game.
+**Settings > Character > Outfits** shows what is installed and who drew it, lets you try one on and opens the folder for a new one.
 
 1. Get an outfit, for example from the [DokiModding Archive](https://sites.google.com/view/dokimodding-archive/outfits). Terms belong to each artist, so read them.
 2. Make a folder `assets\images\<character>\<outfit>\` in the install folder, such as `AfterDesk\assets\images\monika\summer\`. The character is `monika`, `yuri`, `natsuki` or `sayori`.
 3. Put the sprites in it as 960 x 960 transparent PNGs, with the names below.
 4. Restart the app, then ask her to change.
 
-The outfit folder must have one of the names in [Credits](CREDITS.md). Other names are ignored.
+Only outfit names the app knows are shown; **Add outfit** lists the missing ones.
 
 | File | What it is |
 |---|---|
@@ -158,10 +159,12 @@ To add them by hand, for example after updating from an older version:
 | File | Contents |
 |---|---|
 | `config.json` | Settings |
-| `data\chat_sessions.json` | Conversations, not encrypted |
-| `data\memories.json` | Remembered facts, not encrypted |
+| `data\chat_sessions.json` | Conversations |
+| `data\memories.json` | Remembered facts |
 | `data\keepsakes.json` | When you first met, chess results, where you said you went |
 | `log.txt` | Errors and technical details |
+
+These files are plain text unless you turn on **Settings > User > Encrypt chats**.
 
 API keys are kept in the Windows Credential Manager. Replies are not written to `log.txt`, but read it before you share it.
 

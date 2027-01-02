@@ -53,6 +53,8 @@ pub(super) struct Learned {
     /// The models in use and where they are, for [`watch_resting`].
     in_use: HashMap<String, Endpoint>,
     watching: bool,
+    /// See [`AiClient::switched`].
+    switch: Option<String>,
     /// How long each model took to its first line, last time.
     pace: HashMap<String, Duration>,
     /// When the services were last connected to (see [`AiClient::warm_up`]).
@@ -138,6 +140,11 @@ impl AiClient {
     /// [`PendingReply::next_line`] while the reply is being written; the full reply
     /// (history entry, style, actions) arrives through [`PendingReply::poll`] at the end.
     ///
+    /// Why another model than the chosen one wrote the last reply, if one did.
+    pub fn switched(&self) -> Option<String> {
+        self.learned.lock().ok()?.switch.clone()
+    }
+
     /// `routes` are tried in order until one answers (see [`super::routes`]).
     pub fn send(
         &self,
@@ -386,6 +393,8 @@ async fn run_routes(
     // Services out of free requests for today: their other models are out as well.
     let mut spent: Vec<&str> = Vec::new();
     let mut last_error = AiError::Config("No AI service is set up".into());
+    // Why the first choice didn't answer, for telling the user.
+    let mut first_failed: Option<String> = None;
     let mut round = 0;
     let mut waiting: VecDeque<usize> = (0..routes.len()).collect();
     // Routes to ask again in the next round.
@@ -419,6 +428,7 @@ async fn run_routes(
             log::info!("{} spoke first, after {:.1?}", model["model"], winner.started.elapsed());
             note_pace(learned, model, winner.started.elapsed());
             wake_up(learned, model);
+            note_switch(learned, routes, winner.route, first_failed.as_deref());
             loop {
                 let finished = tokio::select! {
                     _ = news.notified() => None,
@@ -522,11 +532,23 @@ async fn run_routes(
             Err(e) if sink.sent == 0 => e,
             // Answered, or lines are on screen and it's too late to start over.
             result => {
+                if result.is_ok() {
+                    note_switch(learned, routes, route, first_failed.as_deref());
+                }
                 wake_up(learned, payload);
                 return result;
             }
         };
         log::warn!("{} didn't answer: {error}", payload["model"]);
+        if route == 0 {
+            first_failed = Some(if error.is_rate_limit() {
+                "had no free requests left".into()
+            } else if error.is_not_private() {
+                "has no provider that keeps messages private".into()
+            } else {
+                format!("failed ({})", error.to_string().trim_end_matches('.'))
+            });
+        }
         if error.to_string().contains("free-models-per-") {
             spent.push(&endpoint.url);
         }
@@ -542,6 +564,21 @@ async fn run_routes(
         }
     }
     Err(last_error)
+}
+
+/// Keeps, for the settings, which model stood in for the first choice and why.
+fn note_switch(
+    learned: &SharedLearned,
+    routes: &[(Endpoint, Value)],
+    answered: usize,
+    why: Option<&str>,
+) {
+    let Ok(mut learned) = learned.lock() else { return };
+    let name = |i: usize| routes[i].1["model"].as_str().unwrap_or("?");
+    learned.switch = (answered != 0).then(|| {
+        let why = why.unwrap_or("was too slow");
+        format!("Last reply: {} {why}, so {} answered.", name(0), name(answered))
+    });
 }
 
 /// Remembers how long `payload`'s model took to its first line (or was given for it).
@@ -1259,6 +1296,18 @@ mod tests {
         assert_eq!(said, ["So,", "Hi"]);
         assert!(!reply.cut_off);
         assert!(rx.try_iter().count() <= 1);
+    }
+
+    #[test]
+    fn a_stand_in_is_explained_until_the_first_choice_answers() {
+        let learned = SharedLearned::default();
+        let route = |model: &str| (Endpoint::new("http://x", ""), json!({ "model": model }));
+        let routes = [route("first"), route("second")];
+        note_switch(&learned, &routes, 1, Some("had no free requests left"));
+        let note = learned.lock().unwrap().switch.clone().unwrap();
+        assert_eq!(note, "Last reply: first had no free requests left, so second answered.");
+        note_switch(&learned, &routes, 0, None);
+        assert_eq!(learned.lock().unwrap().switch, None);
     }
 
     #[test]

@@ -37,7 +37,8 @@ In 4.1.0 the default model, `prime-intellect/intellect-4:free`, is exempt from t
 
 ### What is stored on your computer
 
-- Chats, remembered facts and settings are plain files in `%APPDATA%\AfterDesk` (`%APPDATA%\DDLCDesktop` in 4.1.0). They are not encrypted: anyone using your Windows account, and any program running as you, can read them.
+- Chats, remembered facts and settings are files in `%APPDATA%\AfterDesk` (`%APPDATA%\DDLCDesktop` in 4.1.0), plain text by default.
+- From 5.0.0, **Settings > User > Encrypt chats** (off by default) seals the chat history and its journal, memories, keepsakes and their `.bak` copies to your Windows account with Windows' own data protection (DPAPI). Other accounts and copied files cannot read them; if the account is lost or reset, they are gone. It does **not** cover `log.txt`, `config.json`, saved chess games, copies you made yourself, or the old `DDLCDesktop` folder left from 4.x, which keeps readable chats. A program running as you can still open them.
 - API keys are kept in the Windows Credential Manager. This keeps them out of the files, but a program running as you can still ask Windows for them.
 - `log.txt` holds errors and technical details. Read it before sharing. 4.1.0 also logs replies it could not read.
 

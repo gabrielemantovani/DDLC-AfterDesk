@@ -136,6 +136,22 @@ impl Controller {
                 self.config.quiet_mode = !self.config.quiet_mode;
                 self.save_config();
             }
+            A::SystemCheck => self.system_check(),
+            A::ToggleEncrypt if self.config.encrypt_chats => self.set_encryption(false),
+            A::ToggleEncrypt => self.show_popup(
+                "Lock saved chats and memories to your Windows account? Other accounts and copied \
+                 files can't read them. If the account is lost or reset, they are gone. What goes \
+                 to the AI stays the same.",
+                &["Encrypt", "Cancel"],
+                PopupKind::ConfirmEncrypt,
+            ),
+            A::OutfitPrevious | A::OutfitNext => {
+                self.try_on(if action == A::OutfitNext { 1 } else { -1 });
+                self.open_settings(super::SettingsPage::Outfits);
+            }
+            A::OutfitWear => self.wear_this(),
+            A::OutfitSource => self.open_artist_page(),
+            A::OutfitAdd => self.add_outfit(),
             A::ToggleAnimations => {
                 self.config.animations = !self.config.animations;
                 self.save_config();

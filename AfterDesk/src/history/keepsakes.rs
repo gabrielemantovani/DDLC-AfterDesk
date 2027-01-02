@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::character::Character;
 use crate::games::Match;
 use crate::games::chess::championship::Championship;
-use crate::util::{read_if_exists, set_aside, write_json_atomic};
+use crate::util::{read_if_exists, set_aside, write_private_json};
 
 /// Games beyond this are no longer counted.
 const MAX_MATCHES: usize = 500;
@@ -171,7 +171,7 @@ impl Keepsakes {
         if !self.writable {
             return;
         }
-        if let Err(e) = write_json_atomic(&self.path, &self.kept) {
+        if let Err(e) = write_private_json(&self.path, &self.kept) {
             log::error!("Failed to save keepsakes to {}: {e}", self.path.display());
         }
     }

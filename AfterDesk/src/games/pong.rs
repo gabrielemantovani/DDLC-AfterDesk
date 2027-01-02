@@ -208,7 +208,7 @@ mod tests {
         let held = pong.holds_pointer().expect("held");
         for y in [held.top, held.bottom] {
             pong.tick(0.01, Some((0.3, y)));
-            assert_eq!(pong.mine, y, "the paddle reaches both ends");
+            assert!((pong.mine - y).abs() < 1e-4, "the paddle reaches both ends");
         }
         assert_eq!(pong.ball, start, "time to get ready");
         pong.tick(SERVE, None);

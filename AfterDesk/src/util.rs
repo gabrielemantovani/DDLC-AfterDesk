@@ -41,11 +41,21 @@ pub fn write_json_atomic<T: Serialize + ?Sized>(path: &Path, value: &T) -> io::R
     std::fs::rename(&tmp, path)
 }
 
+/// [`write_json_atomic`] for files with chat text, which may be sealed (see [`crate::vault`]).
+pub fn write_private_json<T: Serialize + ?Sized>(path: &Path, value: &T) -> io::Result<()> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    crate::vault::write(path, &serde_json::to_vec_pretty(value)?)
+}
+
 /// Reads a file of the user's. `Ok(None)` if there is none yet; an error means there is one
 /// that can't be read right now, which must not be mistaken for that.
 pub fn read_if_exists(path: &Path) -> io::Result<Option<String>> {
-    match std::fs::read_to_string(path) {
-        Ok(text) => Ok(Some(text)),
+    match std::fs::read(path) {
+        Ok(stored) => String::from_utf8(crate::vault::unseal(stored)?)
+            .map(Some)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e)),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e),
     }
