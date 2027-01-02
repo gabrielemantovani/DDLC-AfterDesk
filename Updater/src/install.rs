@@ -35,6 +35,10 @@ pub const APP_EXE: &str = if cfg!(windows) {
     "AfterDesk"
 };
 
+/// The app's name before 5.0.0. An install updated from 4.x keeps a copy under it, because
+/// its shortcuts and start-with-Windows entry still point there.
+const OLD_EXE: &str = "DDLCDesktop.exe";
+
 const BACKUP_DIR: &str = ".update-backup";
 /// Inside the backup folder: the update's record of what it has swapped so far. The app
 /// looks for it too (`services/updater.rs`), so keep the name in step.
@@ -147,7 +151,16 @@ impl Install {
     }
 
     pub fn is_app_running(&self) -> bool {
-        is_locked(&self.app_exe())
+        is_locked(&self.app_exe()) || is_locked(&self.dir.join(OLD_EXE))
+    }
+
+    /// Brings the old-named copy, if there is one, up to the installed app.
+    pub fn refresh_old_exe(&self) -> std::io::Result<()> {
+        let old = self.dir.join(OLD_EXE);
+        if old.is_file() {
+            fs::copy(self.app_exe(), old)?;
+        }
+        Ok(())
     }
 
     /// Waits up to `timeout` for AfterDesk to exit, calling `waiting` once if it has to.

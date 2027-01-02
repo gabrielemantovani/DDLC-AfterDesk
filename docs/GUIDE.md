@@ -112,6 +112,8 @@ Each of these uses a request. If your model costs money, turn on **••• > Q
 
 ## Outfits
 
+The installer downloads the fan outfits listed in [Credits](CREDITS.md#fan-outfits), so there is nothing to do. To add one yourself:
+
 Releases include no fan art, and the app does not download any. Everyone has the school uniform, and Yuri, Natsuki and Sayori have their casual clothes from your copy of the game.
 
 1. Get an outfit, for example from the [DokiModding Archive](https://sites.google.com/view/dokimodding-archive/outfits). Terms belong to each artist, so read them.

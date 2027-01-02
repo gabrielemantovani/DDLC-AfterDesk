@@ -38,6 +38,7 @@ namespace Installer
                 return;
             }
             DownloadChessNetworks();
+            DownloadOutfits();
             CreateShortcuts();
             mf.NextPage();
         }
@@ -176,6 +177,21 @@ namespace Installer
             if (!download.Result)
             {
                 MessageBox.Show("The Maia chess networks could not be downloaded. AfterDesk is installed and chess works without them.\r\n\r\nThe guide says how to add them by hand.", "Chess networks", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        }
+
+        private void DownloadOutfits()
+        {
+            installStatusLabel.Text = "Downloading the fan outfits...";
+            Task<bool> download = Task.Run(() => Outfits.Download(Path.Combine(ctx.installPath, "assets", "images")));
+            while (!download.IsCompleted)
+            {
+                Application.DoEvents();
+                Thread.Sleep(50);
+            }
+            if (!download.Result)
+            {
+                MessageBox.Show("The fan outfits could not be downloaded. AfterDesk is installed and works without them.\r\n\r\nRun the installer again later to get them.", "Outfits", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
         }
 

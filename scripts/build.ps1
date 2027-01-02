@@ -147,6 +147,25 @@ if (Compare-Object $names $expected) {
     throw "Unexpected zip contents: $($names -join ', ')"
 }
 
+# The updater in 4.x only takes a package under the old name, with the app under it. Stable
+# releases carry one, so those installs can move on.
+if (-not $version.Contains("-")) {
+    $bridge = Join-Path $buildRoot "bridge"
+    if (Test-Path $bridge) {
+        Remove-Item $bridge -Recurse -Force
+    }
+    New-Item -ItemType Directory -Force $bridge | Out-Null
+    Copy-Item (Join-Path $stage "*.exe") $bridge
+    Move-Item (Join-Path $bridge "AfterDesk.exe") (Join-Path $bridge "DDLCDesktop.exe")
+    $bridgeZip = Join-Path $pkgDir "DDLCDesktop-v$version.zip"
+    if (Test-Path $bridgeZip) {
+        Remove-Item $bridgeZip -Force
+    }
+    [IO.Compression.ZipFile]::CreateFromDirectory(
+        $bridge, $bridgeZip, [IO.Compression.CompressionLevel]::Optimal, $false)
+    Remove-Item $bridge -Recurse -Force
+}
+
 Write-Step "5/6 Updating the installer payload"
 New-Item -ItemType Directory -Force (Split-Path -Parent $payload) | Out-Null
 Copy-Item $zip $payload -Force

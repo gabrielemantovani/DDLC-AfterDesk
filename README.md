@@ -83,7 +83,7 @@ There is also "I'm off to...", so they know where you went. Right-click Monika o
 
 Your settings and chats are stored in `%APPDATA%\AfterDesk` and survive a reinstall.
 
-**Coming from 4.x?** The updater in those versions cannot install 5.0.0, so run the installer. Your settings, chats and keys are copied over and the old files are left as they were. The app now installs into an `AfterDesk` folder, so copy your outfit folders and `Chess games` from the old one if you want them.
+**Coming from 4.x?** Updating from inside the app works. For a fresh start, or to get the outfits, run the installer. Your settings, chats and keys are copied over and the old files are left as they were. The installer puts the app in an `AfterDesk` folder, so then copy your outfit folders and `Chess games` from the old one if you want them.
 
 ## Models
 

@@ -351,6 +351,9 @@ impl Updater<'_> {
         }
         println!("Installing...");
         self.install.apply(package, version)?;
+        if let Err(e) = self.install.refresh_old_exe() {
+            println!("Start AfterDesk.exe from now on: the old name couldn't be updated ({e}).");
+        }
         println!("AfterDesk {version} installed.");
         Ok(())
     }

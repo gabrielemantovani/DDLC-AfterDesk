@@ -1,5 +1,10 @@
 # Changelog
 
+## 5.0.0 (2027-01-02)
+
+- Installs of 4.x move over with their own updater.
+- The installer adds the fan outfits, credited to their artists.
+
 ## 5.0.0-alpha.1 (2027-01-02)
 
 **If you have 4.x, run the installer.** Its updater cannot install this version.

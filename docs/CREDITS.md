@@ -10,8 +10,8 @@
 - Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings), CC0.
 - Networks: [Maia Chess](https://github.com/CSSLab/maia-chess), GPL-3.0. Not included in releases; the installer downloads them from their authors.
 
-## Fan outfits (not included)
-From the [DokiModding Archive](https://sites.google.com/view/dokimodding-archive/outfits). Terms belong to each artist.
+## Fan outfits
+From the [DokiModding Archive](https://sites.google.com/view/dokimodding-archive/outfits). The installer downloads them. They are the work of the artists below, drawn over the game's sprites, and the archive states no licence. If one is yours and you want it removed or credited differently, [open an issue](https://github.com/gabrielemantovani/DDLC-AfterDesk/issues) or ask on [Discord](https://discord.gg/9fGzjwsUR7): it will be taken out.
 
 | Character | Outfit folders and artists |
 |---|---|
